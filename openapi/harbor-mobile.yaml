@@ -1,0 +1,167 @@
+openapi: 3.0.3
+info:
+  title: Terminal Harbor Mobile Bridge
+  version: 1.0.0
+  description: >
+    Local LAN bridge between Terminal Harbor desktop and the mobile app.
+    Pair once via QR (harbor://pair), then call authenticated endpoints.
+servers:
+  - url: http://{host}:{port}
+    variables:
+      host:
+        default: 192.168.1.10
+      port:
+        default: "7780"
+paths:
+  /v1/session:
+    get:
+      summary: Connection check
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+  /v1/pair:
+    post:
+      summary: Exchange one-time pairing token for a device token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+                device_name:
+                  type: string
+      responses:
+        "200":
+          description: Paired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PairResponse"
+        "401":
+          description: Invalid or expired token
+  /v1/workspaces:
+    get:
+      summary: List Harbor workspaces
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [workspaces]
+                properties:
+                  workspaces:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Workspace"
+  /v1/workspaces/{id}/activate:
+    post:
+      summary: Switch active workspace
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Activated
+        "404":
+          description: Unknown workspace
+  /v1/workspaces/{id}/instruction:
+    post:
+      summary: Send instruction text to the workspace active pane
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text:
+                  type: string
+                submit:
+                  type: boolean
+                  default: true
+                  description: Append a carriage return after the text
+      responses:
+        "200":
+          description: Sent
+        "404":
+          description: Unknown workspace
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  parameters:
+    WorkspaceId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    Session:
+      type: object
+      required: [ok, version]
+      properties:
+        ok:
+          type: boolean
+        version:
+          type: string
+        host_name:
+          type: string
+    PairResponse:
+      type: object
+      required: [device_token, base_url]
+      properties:
+        device_token:
+          type: string
+        base_url:
+          type: string
+        expires_in_sec:
+          type: integer
+          nullable: true
+    Workspace:
+      type: object
+      required: [id, name, activity, selected]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        root:
+          type: string
+          nullable: true
+        mux_workspace:
+          type: string
+        activity:
+          type: string
+          enum: [error, waiting, running, unread, done, idle]
+        process:
+          type: string
+          nullable: true
+        message:
+          type: string
+          nullable: true
+        selected:
+          type: boolean
