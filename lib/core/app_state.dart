@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'api/client.dart';
+import 'models/screen.dart';
 import 'models/workspace.dart';
 import 'pairing/pair_uri.dart';
 import 'storage/credentials.dart';
@@ -110,6 +111,12 @@ class HarborAppState extends ChangeNotifier {
       busy = false;
       notifyListeners();
     }
+  }
+
+  /// Fetch the workspace's terminal screen. Does not toggle [busy] so it can
+  /// be used for background polling.
+  Future<WorkspaceScreen> fetchScreen(String workspaceId, {int lines = 60}) {
+    return _client.fetchScreen(workspaceId, lines: lines);
   }
 
   Future<void> disconnect() async {

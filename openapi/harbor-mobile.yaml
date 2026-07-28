@@ -99,12 +99,37 @@ paths:
                 submit:
                   type: boolean
                   default: true
-                  description: Append a carriage return after the text
+                  description: >
+                    Send Enter as a real key event after the pasted text
+                    (executes the line in shells/AI agents)
       responses:
         "200":
           description: Sent
         "404":
           description: Unknown workspace
+  /v1/workspaces/{id}/screen:
+    get:
+      summary: Last N lines of the workspace active pane as plain text
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - name: lines
+          in: query
+          schema:
+            type: integer
+            default: 60
+            minimum: 1
+            maximum: 200
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Screen"
+        "404":
+          description: Unknown workspace or no panes
 components:
   securitySchemes:
     bearerAuth:
@@ -140,6 +165,17 @@ components:
         expires_in_sec:
           type: integer
           nullable: true
+    Screen:
+      type: object
+      required: [text, lines, alt_screen]
+      properties:
+        text:
+          type: string
+          description: Plain-text screen content (trailing whitespace trimmed per line)
+        lines:
+          type: integer
+        alt_screen:
+          type: boolean
     Workspace:
       type: object
       required: [id, name, activity, selected]

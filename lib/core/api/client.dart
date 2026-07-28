@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../models/screen.dart';
 import '../models/workspace.dart';
 import '../pairing/pair_uri.dart';
 import '../storage/credentials.dart';
@@ -108,6 +109,19 @@ class HarborApiClient {
         statusCode: response.statusCode,
       );
     }
+  }
+
+  Future<WorkspaceScreen> fetchScreen(String id, {int lines = 60}) async {
+    final response =
+        await _authorizedGet('/v1/workspaces/$id/screen?lines=$lines');
+    if (response.statusCode != 200) {
+      throw HarborApiException(
+        _errorMessage(response, fallback: 'Failed to load screen'),
+        statusCode: response.statusCode,
+      );
+    }
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    return WorkspaceScreen.fromJson(body);
   }
 
   Future<http.Response> _authorizedGet(String path) async {
