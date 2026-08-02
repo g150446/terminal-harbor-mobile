@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
 import '../models/screen.dart';
+import '../models/harbor_tab.dart';
 import '../models/workspace.dart';
 import '../pairing/pair_uri.dart';
 import '../storage/credentials.dart';
@@ -196,6 +197,52 @@ class HarborApiClient {
     );
     _throwUnlessOk(response, 'Failed to create workspace');
     return HarborWorkspace.fromJson(_jsonMap(response));
+  }
+
+  Future<List<HarborTab>> listTabs(String workspaceId) async {
+    final response = await _authorizedRequest(
+      'GET',
+      '/v1/workspaces/$workspaceId/tabs',
+    );
+    _throwUnlessOk(response, 'Failed to load tabs');
+    final list = _jsonMap(response)['tabs'] as List<dynamic>? ?? const [];
+    return list
+        .map((item) => HarborTab.fromJson(item as Map<String, dynamic>))
+        .toList(growable: false);
+  }
+
+  Future<void> createTab(String workspaceId) async {
+    final response = await _authorizedRequest(
+      'POST',
+      '/v1/workspaces/$workspaceId/tabs',
+    );
+    _throwUnlessOk(response, 'Failed to create tab');
+  }
+
+  Future<void> activateTab(String workspaceId, String tabId) async {
+    final response = await _authorizedRequest(
+      'POST',
+      '/v1/workspaces/$workspaceId/tabs/$tabId/activate',
+    );
+    _throwUnlessOk(response, 'Failed to activate tab');
+  }
+
+  Future<void> closeTab(String workspaceId, String tabId) async {
+    final response = await _authorizedRequest(
+      'DELETE',
+      '/v1/workspaces/$workspaceId/tabs/$tabId',
+      body: utf8.encode(jsonEncode({'confirm': true})),
+    );
+    _throwUnlessOk(response, 'Failed to close tab');
+  }
+
+  Future<void> closeWorkspace(String workspaceId) async {
+    final response = await _authorizedRequest(
+      'DELETE',
+      '/v1/workspaces/$workspaceId',
+      body: utf8.encode(jsonEncode({'confirm': true})),
+    );
+    _throwUnlessOk(response, 'Failed to close workspace');
   }
 
   Future<void> activateWorkspace(String id) async {

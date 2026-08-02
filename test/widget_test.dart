@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:terminal_harbor_mobile/app.dart';
+import 'package:terminal_harbor_mobile/core/api/client.dart';
 import 'package:terminal_harbor_mobile/core/app_state.dart';
+import 'package:terminal_harbor_mobile/core/models/harbor_tab.dart';
+import 'package:terminal_harbor_mobile/core/models/screen.dart';
 import 'package:terminal_harbor_mobile/core/models/workspace.dart';
 import 'package:terminal_harbor_mobile/core/storage/credentials.dart';
+import 'package:terminal_harbor_mobile/features/workspaces/workspace_detail_screen.dart';
 import 'package:terminal_harbor_mobile/features/workspaces/workspace_list_screen.dart';
 
 void main() {
@@ -90,6 +94,56 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('New workspace'), findsOneWidget);
   });
+
+  testWidgets('tab and workspace close actions require confirmation', (
+    tester,
+  ) async {
+    final state =
+        HarborAppState(
+            client: _FakeWorkspaceClient(),
+            store: _FakeCredentialStore(),
+          )
+          ..workspaces = const [
+            HarborWorkspace(
+              id: 'workspace-1',
+              name: 'Project',
+              activity: WorkspaceActivity.idle,
+              selected: true,
+            ),
+          ];
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: const MaterialApp(
+          home: WorkspaceDetailScreen(workspaceId: 'workspace-1'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Manage tabs'));
+    await tester.pumpAndSettle();
+    expect(find.text('shell'), findsOneWidget);
+    expect(find.text('agent'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Close tab').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Close tab?'), findsOneWidget);
+    expect(find.textContaining('terminate all processes'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Close workspace'));
+    await tester.pumpAndSettle();
+    expect(find.text('Close workspace?'), findsOneWidget);
+    expect(find.textContaining('This cannot be undone'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+  });
 }
 
 class _FakeCredentialStore extends CredentialStore {
@@ -99,4 +153,16 @@ class _FakeCredentialStore extends CredentialStore {
 
   @override
   Future<List<PairedDevice>> loadAll() async => devices;
+}
+
+class _FakeWorkspaceClient extends HarborApiClient {
+  @override
+  Future<List<HarborTab>> listTabs(String workspaceId) async => const [
+    HarborTab(id: 'tab-1', title: 'shell', selected: true, paneCount: 1),
+    HarborTab(id: 'tab-2', title: 'agent', selected: false, paneCount: 1),
+  ];
+
+  @override
+  Future<WorkspaceScreen> fetchScreen(String id, {int lines = 60}) async =>
+      const WorkspaceScreen(text: '', lines: 0, altScreen: false);
 }

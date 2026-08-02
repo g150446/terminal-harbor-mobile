@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:terminal_harbor_mobile/core/api/client.dart';
 import 'package:terminal_harbor_mobile/core/app_state.dart';
+import 'package:terminal_harbor_mobile/core/models/harbor_tab.dart';
 import 'package:terminal_harbor_mobile/core/models/workspace.dart';
 import 'package:terminal_harbor_mobile/core/pairing/pair_uri.dart';
 import 'package:terminal_harbor_mobile/core/storage/credentials.dart';
@@ -80,6 +81,20 @@ void main() {
     expect(created.id, 'workspace-2');
     expect(state.workspaces.single.id, 'workspace-2');
   });
+
+  test('creates, closes tabs, and closes their workspace', () async {
+    final client = _FakeClient();
+    final state = HarborAppState(client: client, store: _FakeStore([device]));
+
+    final createdTabs = await state.createTab('workspace-1');
+    final remainingTabs = await state.closeTab('workspace-1', 'tab-2');
+    await state.closeWorkspace('workspace-1');
+
+    expect(createdTabs, hasLength(2));
+    expect(remainingTabs.single.id, 'tab-1');
+    expect(client.closedTabId, 'tab-2');
+    expect(state.workspaces, isEmpty);
+  });
 }
 
 class _FakeStore extends CredentialStore {
@@ -111,6 +126,9 @@ class _FakeClient extends HarborApiClient {
   int sessionChecks = 0;
   String? createdRoot;
   bool workspaceCreated = false;
+  bool workspaceClosed = false;
+  bool tabCreated = false;
+  String? closedTabId;
 
   @override
   Future<HarborCredentials> pair(
@@ -137,14 +155,16 @@ class _FakeClient extends HarborApiClient {
   }
 
   @override
-  Future<List<HarborWorkspace>> listWorkspaces() async => [
-    HarborWorkspace(
-      id: workspaceCreated ? 'workspace-2' : 'workspace-1',
-      name: workspaceCreated ? 'new' : 'Project',
-      activity: WorkspaceActivity.idle,
-      selected: true,
-    ),
-  ];
+  Future<List<HarborWorkspace>> listWorkspaces() async => workspaceClosed
+      ? const []
+      : [
+          HarborWorkspace(
+            id: workspaceCreated ? 'workspace-2' : 'workspace-1',
+            name: workspaceCreated ? 'new' : 'Project',
+            activity: WorkspaceActivity.idle,
+            selected: true,
+          ),
+        ];
 
   @override
   Future<HarborWorkspace> createWorkspace({String? root}) async {
@@ -156,5 +176,30 @@ class _FakeClient extends HarborApiClient {
       activity: WorkspaceActivity.idle,
       selected: true,
     );
+  }
+
+  @override
+  Future<List<HarborTab>> listTabs(String workspaceId) async => [
+    const HarborTab(id: 'tab-1', title: 'shell', selected: true, paneCount: 1),
+    if (tabCreated && closedTabId != 'tab-2')
+      const HarborTab(
+        id: 'tab-2',
+        title: 'agent',
+        selected: false,
+        paneCount: 1,
+      ),
+  ];
+
+  @override
+  Future<void> createTab(String workspaceId) async => tabCreated = true;
+
+  @override
+  Future<void> closeTab(String workspaceId, String tabId) async {
+    closedTabId = tabId;
+  }
+
+  @override
+  Future<void> closeWorkspace(String workspaceId) async {
+    workspaceClosed = true;
   }
 }

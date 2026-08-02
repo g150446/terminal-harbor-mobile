@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
+import '../../core/models/harbor_tab.dart';
 import '../../core/models/screen.dart';
 import '../../core/models/workspace.dart';
 
@@ -25,12 +26,15 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
   Timer? _pollTimer;
   WorkspaceScreen? _screen;
   String? _screenError;
+  List<HarborTab> _tabs = const [];
+  bool _closingWorkspace = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshScreen();
+      _refreshTabs();
       _pollTimer = Timer.periodic(_pollInterval, (_) => _refreshScreen());
     });
   }
@@ -51,7 +55,7 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
   }
 
   Future<void> _refreshScreen() async {
-    if (!mounted) return;
+    if (!mounted || _closingWorkspace) return;
     final state = context.read<HarborAppState>();
     try {
       final screen = await state.fetchScreen(widget.workspaceId);
@@ -64,6 +68,201 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _screenError = e.toString());
+    }
+  }
+
+  Future<void> _refreshTabs() async {
+    if (!mounted || _closingWorkspace) return;
+    final state = context.read<HarborAppState>();
+    try {
+      final tabs = await state.listTabs(widget.workspaceId);
+      if (mounted) setState(() => _tabs = tabs);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    }
+  }
+
+  Future<void> _createTab(HarborAppState state) async {
+    try {
+      final tabs = await state.createTab(widget.workspaceId);
+      if (!mounted) return;
+      setState(() => _tabs = tabs);
+      await _refreshScreen();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    }
+  }
+
+  Future<bool> _confirmCloseTab(HarborTab tab) async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Close tab?'),
+            content: Text(
+              'Close "${tab.title}" and terminate all processes in its '
+              '${tab.paneCount == 1 ? 'pane' : '${tab.paneCount} panes'}?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Close tab'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  Future<void> _closeTab(HarborAppState state, HarborTab tab) async {
+    if (!await _confirmCloseTab(tab) || !mounted) return;
+    try {
+      final tabs = await state.closeTab(widget.workspaceId, tab.id);
+      if (!mounted) return;
+      setState(() => _tabs = tabs);
+      await _refreshScreen();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    }
+  }
+
+  Future<void> _activateTab(HarborAppState state, HarborTab tab) async {
+    if (tab.selected) return;
+    try {
+      final tabs = await state.activateTab(widget.workspaceId, tab.id);
+      if (!mounted) return;
+      setState(() => _tabs = tabs);
+      await _refreshScreen();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    }
+  }
+
+  Future<void> _showTabs(HarborAppState state) async {
+    await _refreshTabs();
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => SafeArea(
+          child: SizedBox(
+            height: 420,
+            child: Column(
+              children: [
+                ListTile(
+                  title: const Text('Tabs'),
+                  trailing: FilledButton.icon(
+                    onPressed: state.busy
+                        ? null
+                        : () async {
+                            await _createTab(state);
+                            if (sheetContext.mounted) setSheetState(() {});
+                          },
+                    icon: const Icon(Icons.add),
+                    label: const Text('New tab'),
+                  ),
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: _tabs.length,
+                    itemBuilder: (context, index) {
+                      final tab = _tabs[index];
+                      return ListTile(
+                        leading: Icon(
+                          tab.selected
+                              ? Icons.check_circle
+                              : Icons.tab_outlined,
+                        ),
+                        title: Text(tab.title),
+                        subtitle: Text(
+                          '${tab.paneCount} ${tab.paneCount == 1 ? 'pane' : 'panes'}',
+                        ),
+                        onTap: () async {
+                          await _activateTab(state, tab);
+                          if (sheetContext.mounted) setSheetState(() {});
+                        },
+                        trailing: IconButton(
+                          tooltip: _tabs.length == 1
+                              ? 'Close the workspace to close its last tab'
+                              : 'Close tab',
+                          onPressed: state.busy || _tabs.length == 1
+                              ? null
+                              : () async {
+                                  await _closeTab(state, tab);
+                                  if (sheetContext.mounted) {
+                                    setSheetState(() {});
+                                  }
+                                },
+                          icon: const Icon(Icons.close),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _closeWorkspace(
+    HarborAppState state,
+    HarborWorkspace workspace,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Close workspace?'),
+        content: Text(
+          'Close "${workspace.name}", all ${_tabs.length} tabs, and terminate '
+          'every process in this workspace? This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Close workspace'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _closingWorkspace = true);
+    try {
+      await state.closeWorkspace(widget.workspaceId);
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _closingWorkspace = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
@@ -92,9 +291,9 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
       await _refreshScreen();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
@@ -147,6 +346,19 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
         title: Text(workspace?.name ?? 'Workspace'),
         actions: [
           IconButton(
+            tooltip: 'New tab',
+            onPressed: state.busy ? null : () => _createTab(state),
+            icon: const Icon(Icons.add_box_outlined),
+          ),
+          IconButton(
+            tooltip: 'Manage tabs',
+            onPressed: state.busy ? null : () => _showTabs(state),
+            icon: Badge(
+              label: Text('${_tabs.length}'),
+              child: const Icon(Icons.tab),
+            ),
+          ),
+          IconButton(
             onPressed: state.busy
                 ? null
                 : () async {
@@ -155,6 +367,23 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
                     } catch (_) {}
                   },
             icon: const Icon(Icons.refresh),
+          ),
+          PopupMenuButton<String>(
+            onSelected: (value) {
+              if (value == 'close' && workspace != null) {
+                _closeWorkspace(state, workspace);
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'close',
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.delete_outline),
+                  title: Text('Close workspace'),
+                ),
+              ),
+            ],
           ),
         ],
       ),

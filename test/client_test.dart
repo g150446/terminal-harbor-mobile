@@ -76,6 +76,53 @@ void main() {
     expect(workspace.selected, isTrue);
   });
 
+  test('manages tabs and confirms destructive close requests', () async {
+    final requests = <http.Request>[];
+    final client = HarborApiClient(
+      httpClient: MockClient((request) async {
+        requests.add(request);
+        if (request.method == 'GET') {
+          return http.Response(
+            '{"tabs":[{"id":"7","title":"shell","selected":true,'
+            '"pane_count":1}]}',
+            200,
+          );
+        }
+        return http.Response(
+          '{"ok":true}',
+          request.method == 'POST' ? 202 : 200,
+        );
+      }),
+    );
+    client.setCredentials(
+      const HarborCredentials(
+        baseUrl: 'http://192.168.1.10:7780',
+        deviceToken: 'token',
+      ),
+    );
+
+    final tabs = await client.listTabs('workspace-1');
+    await client.createTab('workspace-1');
+    await client.activateTab('workspace-1', '7');
+    await client.closeTab('workspace-1', '7');
+    await client.closeWorkspace('workspace-1');
+
+    expect(tabs.single.title, 'shell');
+    expect(tabs.single.paneCount, 1);
+    expect(requests.map((request) => '${request.method} ${request.url.path}'), [
+      'GET /v1/workspaces/workspace-1/tabs',
+      'POST /v1/workspaces/workspace-1/tabs',
+      'POST /v1/workspaces/workspace-1/tabs/7/activate',
+      'DELETE /v1/workspaces/workspace-1/tabs/7',
+      'DELETE /v1/workspaces/workspace-1',
+    ]);
+    for (final request in requests.where(
+      (request) => request.method == 'DELETE',
+    )) {
+      expect(jsonDecode(request.body), {'confirm': true});
+    }
+  });
+
   test('session returns device and host names', () async {
     final client = HarborApiClient(
       httpClient: MockClient((request) async {

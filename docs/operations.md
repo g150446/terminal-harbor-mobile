@@ -94,6 +94,11 @@ desktop reachable over Tailscale or the same LAN:
 9. Open and cancel the **New workspace** dialog. Confirm that the dialog closes
    without a Flutter red error screen. Submit a relative or missing path and
    confirm that the app shows a recoverable error without leaving the list.
+10. In one disposable workspace, create a second tab, switch between both tabs,
+    close the non-final tab, and confirm the final-tab close control is disabled.
+11. Close the disposable workspace from Android. Confirm the warning mentions
+    all tabs and processes, the workspace disappears, and another workspace is
+    activated when available.
 
 ## Remote workspace creation
 
@@ -115,6 +120,25 @@ manually disposed `TextEditingController`. A dialog route can render frames
 during its closing animation after `showDialog` completes; disposing its input
 controller immediately caused a full-screen Flutter error. Keep the widget test
 `closing the new workspace dialog keeps input valid` when changing this flow.
+
+## Remote tab and workspace lifecycle
+
+The tab-management sheet uses these authenticated endpoints:
+
+- `GET /v1/workspaces/{id}/tabs` lists tab IDs, titles, pane counts, and active
+  state;
+- `POST /v1/workspaces/{id}/tabs` queues creation and activation of a new tab;
+- `POST /v1/workspaces/{id}/tabs/{tabId}/activate` selects a tab;
+- `DELETE /v1/workspaces/{id}/tabs/{tabId}` terminates every pane in that tab;
+- `DELETE /v1/workspaces/{id}` removes the registry entry and terminates every
+  tab and pane in the workspace.
+
+Both DELETE requests require `{"confirm":true}` in addition to HMAC or legacy
+authorization. Android must also show a user confirmation describing process
+termination. Closing the last tab through the tab endpoint returns `409`; the
+operator must use the explicit workspace-close action instead. Treat these as
+irreversible runtime operations: terminal processes and unsaved in-terminal
+state cannot be recovered by reinstalling the mobile app.
 
 ## Build and distribution status
 
@@ -222,6 +246,9 @@ sharing reports outside the trusted maintenance team.
 | Workspace creation returns `404` | The running desktop GUI predates `POST /v1/workspaces`. Build, deploy, and session-preserving restart the desktop before retrying. |
 | Workspace creation returns `400` | Use an existing absolute path on the Mac. Blank input uses the selected workspace root or Mac home directory. |
 | Full-screen red error after closing the create dialog | Confirm the mobile build includes the controller-free dialog and run the widget regression test. Restarting the app is safe; paired credentials remain stored. |
+| New-tab action returns `404` | Restart a desktop GUI that exposes API version 1.1.0 or newer before updating the mobile app. |
+| Closing a tab returns `409` | Expected for the final tab. Cancel and use **Close workspace** only if terminating the whole workspace is intended. |
+| Workspace closes but refresh disconnects | Closing the final desktop workspace may remove the final GUI window. The confirmed local removal remains visible; relaunch Terminal Harbor if the bridge exited. |
 | Removed phone still appears on desktop | Expected with the current local-only removal behavior. Perform desktop-side cleanup only as an explicit administrative action. |
 | Wi-Fi ADB cannot connect | Reconnect USB, unlock and authorize the phone, confirm the same Wi-Fi network, then run `scripts/adb-wifi.sh status` followed by `scripts/adb-wifi.sh on`. |
 

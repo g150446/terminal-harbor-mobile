@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import 'api/client.dart';
 import 'discovery/harbor_discovery.dart';
 import 'models/screen.dart';
+import 'models/harbor_tab.dart';
 import 'models/workspace.dart';
 import 'pairing/pair_uri.dart';
 import 'storage/credentials.dart';
@@ -315,6 +316,74 @@ class HarborAppState extends ChangeNotifier {
       workspaces = await _client.listWorkspaces();
       return workspaces.where((item) => item.id == workspace.id).firstOrNull ??
           workspace;
+    } catch (e) {
+      error = e.toString();
+      rethrow;
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<List<HarborTab>> listTabs(String workspaceId) =>
+      _client.listTabs(workspaceId);
+
+  Future<List<HarborTab>> createTab(String workspaceId) async {
+    busy = true;
+    error = null;
+    notifyListeners();
+    try {
+      await _client.createTab(workspaceId);
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      await refreshWorkspaces();
+      return await _client.listTabs(workspaceId);
+    } catch (e) {
+      error = e.toString();
+      rethrow;
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<List<HarborTab>> activateTab(String workspaceId, String tabId) async {
+    await _client.activateTab(workspaceId, tabId);
+    await refreshWorkspaces();
+    return _client.listTabs(workspaceId);
+  }
+
+  Future<List<HarborTab>> closeTab(String workspaceId, String tabId) async {
+    busy = true;
+    error = null;
+    notifyListeners();
+    try {
+      await _client.closeTab(workspaceId, tabId);
+      await refreshWorkspaces();
+      return await _client.listTabs(workspaceId);
+    } catch (e) {
+      error = e.toString();
+      rethrow;
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> closeWorkspace(String workspaceId) async {
+    busy = true;
+    error = null;
+    notifyListeners();
+    try {
+      await _client.closeWorkspace(workspaceId);
+      workspaces = workspaces
+          .where((workspace) => workspace.id != workspaceId)
+          .toList(growable: false);
+      try {
+        workspaces = await _client.listWorkspaces();
+      } catch (_) {
+        // The last workspace may close the final desktop window. Keep the
+        // confirmed local removal visible even if the bridge disappears.
+      }
     } catch (e) {
       error = e.toString();
       rethrow;

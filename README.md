@@ -7,7 +7,8 @@ Flutter client for remote workspace control of [Terminal Harbor](https://github.
 - Pair with the desktop app by scanning a **QR code** (or paste `harbor://pair?...`)
 - Keep multiple paired desktops and choose which one to connect to
 - List Harbor workspaces and agent activity
-- Switch the active workspace
+- Create, switch, and close workspaces
+- List, create, switch, and close tabs within a workspace
 - **Mirror the active pane's screen** (plain text, last 60 lines, polled every second)
 - Send instruction text to the workspace’s active pane (for AI agents) — Send
   also delivers a real Enter key event, and the result appears in the mirrored
@@ -17,7 +18,8 @@ Flutter client for remote workspace control of [Terminal Harbor](https://github.
 
 - Flutter 3.22+ (Dart 3)
 - Android device/emulator **or** iOS simulator/device
-- Terminal Harbor desktop on the **same LAN**, with mobile pairing enabled
+- Terminal Harbor desktop reachable over **Tailscale or the same LAN**, with
+  mobile pairing enabled
 
 ## Pairing URI
 

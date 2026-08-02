@@ -84,6 +84,19 @@ controller that is disposed as soon as `showDialog` returns. Flutter can still
 build the closing route during its reverse animation. The regression is covered
 in `test/widget_test.dart`.
 
+### Tab and workspace lifecycle
+
+`WorkspaceDetailScreen` loads `HarborTab` records and exposes create, activate,
+and close actions. Tab and workspace closing always require a mobile confirmation;
+the bridge independently requires `confirm: true`. The bridge refuses to close
+the final tab through the tab endpoint so a whole-workspace termination remains
+an explicit, separately worded action.
+
+Tab creation returns `202` because mux spawning is asynchronous. Mobile waits
+briefly, refreshes workspaces, and then reloads tabs. Avoid assuming the new tab
+exists in the immediate response body. Screen polling targets the workspace's
+active tab and is paused while the workspace itself is being closed.
+
 ### State management
 
 Single `ChangeNotifier` (`HarborAppState`) with `provider`; screens are

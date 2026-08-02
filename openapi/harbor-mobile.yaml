@@ -127,6 +127,93 @@ paths:
           description: Activated
         "404":
           description: Unknown workspace
+  /v1/workspaces/{id}:
+    delete:
+      summary: Close a workspace and terminate all of its tabs and panes
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DestructiveConfirmation"
+      responses:
+        "200":
+          description: Closed
+        "400":
+          description: Explicit confirmation missing
+        "404":
+          description: Unknown workspace
+  /v1/workspaces/{id}/tabs:
+    get:
+      summary: List tabs in a workspace
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Tabs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tabs]
+                properties:
+                  tabs:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Tab"
+    post:
+      summary: Create and activate a new tab in a workspace
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "202":
+          description: Creation accepted
+        "404":
+          description: Unknown workspace
+  /v1/workspaces/{id}/tabs/{tabId}/activate:
+    post:
+      summary: Activate a tab
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/TabId"
+      responses:
+        "200":
+          description: Activated
+        "404":
+          description: Unknown workspace or tab
+  /v1/workspaces/{id}/tabs/{tabId}:
+    delete:
+      summary: Close a tab and terminate all of its panes
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - $ref: "#/components/parameters/TabId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DestructiveConfirmation"
+      responses:
+        "200":
+          description: Closed
+        "400":
+          description: Explicit confirmation missing
+        "404":
+          description: Unknown workspace or tab
+        "409":
+          description: Last tab must be closed by closing the workspace
   /v1/workspaces/{id}/instruction:
     post:
       summary: Send instruction text to the workspace active pane
@@ -191,6 +278,12 @@ components:
       schema:
         type: string
         format: uuid
+    TabId:
+      name: tabId
+      in: path
+      required: true
+      schema:
+        type: string
   schemas:
     Session:
       type: object
@@ -303,3 +396,23 @@ components:
           nullable: true
         selected:
           type: boolean
+    Tab:
+      type: object
+      required: [id, title, selected, pane_count]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        selected:
+          type: boolean
+        pane_count:
+          type: integer
+          minimum: 1
+    DestructiveConfirmation:
+      type: object
+      required: [confirm]
+      properties:
+        confirm:
+          type: boolean
+          enum: [true]
