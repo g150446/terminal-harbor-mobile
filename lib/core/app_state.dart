@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
 
 import 'api/client.dart';
 import 'models/screen.dart';
@@ -6,42 +7,53 @@ import 'models/workspace.dart';
 import 'pairing/pair_uri.dart';
 import 'storage/credentials.dart';
 
-enum AppPhase { loading, needsPairing, ready }
+enum AppPhase { deviceList, pairing, connecting, ready }
 
 class HarborAppState extends ChangeNotifier {
-  HarborAppState({
-    HarborApiClient? client,
-    CredentialStore? store,
-  })  : _client = client ?? HarborApiClient(),
-        _store = store ?? CredentialStore();
+  HarborAppState({HarborApiClient? client, CredentialStore? store})
+    : _client = client ?? HarborApiClient(),
+      _store = store ?? CredentialStore();
 
   final HarborApiClient _client;
   final CredentialStore _store;
 
-  AppPhase phase = AppPhase.loading;
+  AppPhase phase = AppPhase.deviceList;
+  List<PairedDevice> pairedDevices = const [];
+  PairedDevice? activeDevice;
   List<HarborWorkspace> workspaces = const [];
   String? error;
+  final Map<String, String> deviceErrors = {};
+  bool loadingDevices = true;
   bool busy = false;
 
   Future<void> bootstrap() async {
-    phase = AppPhase.loading;
+    phase = AppPhase.deviceList;
+    loadingDevices = true;
     error = null;
     notifyListeners();
     try {
-      final creds = await _store.load();
-      if (creds == null) {
-        phase = AppPhase.needsPairing;
-        notifyListeners();
-        return;
-      }
-      _client.setCredentials(creds);
-      await _client.checkSession();
-      await refreshWorkspaces();
-      phase = AppPhase.ready;
+      pairedDevices = await _store.loadAll();
     } catch (e) {
       error = e.toString();
-      phase = AppPhase.needsPairing;
+    } finally {
+      loadingDevices = false;
+      notifyListeners();
     }
+  }
+
+  void showPairing() {
+    error = null;
+    phase = AppPhase.pairing;
+    notifyListeners();
+  }
+
+  void showDeviceList() {
+    _client.setCredentials(null);
+    activeDevice = null;
+    workspaces = const [];
+    error = null;
+    busy = false;
+    phase = AppPhase.deviceList;
     notifyListeners();
   }
 
@@ -52,7 +64,27 @@ class HarborAppState extends ChangeNotifier {
     try {
       final payload = PairPayload.parse(raw);
       final creds = await _client.pair(payload, deviceName: deviceName);
-      await _store.save(creds);
+      final existing = pairedDevices
+          .where((device) => device.baseUrl == creds.baseUrl)
+          .firstOrNull;
+      var device = PairedDevice(
+        id: existing?.id ?? const Uuid().v4(),
+        baseUrl: creds.baseUrl,
+        deviceToken: creds.deviceToken,
+        deviceName: existing?.deviceName,
+        hostName: existing?.hostName,
+      );
+      await _store.upsert(device);
+      _replaceDevice(device);
+
+      final session = await _client.checkSession();
+      device = device.copyWith(
+        deviceName: session.deviceName,
+        hostName: session.hostName,
+      );
+      await _store.upsert(device);
+      _replaceDevice(device);
+      activeDevice = device;
       await refreshWorkspaces();
       phase = AppPhase.ready;
     } catch (e) {
@@ -62,6 +94,45 @@ class HarborAppState extends ChangeNotifier {
       busy = false;
       notifyListeners();
     }
+  }
+
+  Future<void> connectToDevice(PairedDevice device) async {
+    activeDevice = device;
+    phase = AppPhase.connecting;
+    error = null;
+    deviceErrors.remove(device.id);
+    _client.setCredentials(device.credentials);
+    notifyListeners();
+    try {
+      final session = await _client.checkSession();
+      final updated = device.copyWith(
+        deviceName: session.deviceName,
+        hostName: session.hostName,
+      );
+      await _store.upsert(updated);
+      _replaceDevice(updated);
+      activeDevice = updated;
+      await refreshWorkspaces();
+      phase = AppPhase.ready;
+    } catch (e) {
+      final message = e.toString();
+      error = message;
+      deviceErrors[device.id] = message;
+      _client.setCredentials(null);
+      activeDevice = null;
+      workspaces = const [];
+      phase = AppPhase.deviceList;
+    }
+    notifyListeners();
+  }
+
+  Future<void> removeDevice(PairedDevice device) async {
+    await _store.remove(device.id);
+    pairedDevices = pairedDevices
+        .where((item) => item.id != device.id)
+        .toList(growable: false);
+    deviceErrors.remove(device.id);
+    notifyListeners();
   }
 
   Future<void> refreshWorkspaces() async {
@@ -119,12 +190,11 @@ class HarborAppState extends ChangeNotifier {
     return _client.fetchScreen(workspaceId, lines: lines);
   }
 
-  Future<void> disconnect() async {
-    await _store.clear();
-    _client.setCredentials(null);
-    workspaces = const [];
-    phase = AppPhase.needsPairing;
-    error = null;
-    notifyListeners();
+  void _replaceDevice(PairedDevice device) {
+    final devices = pairedDevices
+        .where((item) => item.id != device.id && item.baseUrl != device.baseUrl)
+        .toList();
+    devices.add(device);
+    pairedDevices = List.unmodifiable(devices);
   }
 }

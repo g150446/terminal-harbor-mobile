@@ -10,8 +10,8 @@ and the non-obvious implementation decisions).
 | Flutter | `/Users/example/flutter/bin` (add to `PATH`) |
 | adb | `/Users/example/Library/Android/sdk/platform-tools/adb` |
 | Android NDK | `28.2.13676358` (was manually extracted after curl timeouts) |
-| Test device | motorola razr 50s, WiFi ADB `192.0.2.151:5555` |
-| Mac (bridge host) | `192.0.2.145`, same LAN |
+| Test device | motorola razr 50s; resolve the current WiFi ADB address with `adb devices -l` |
+| Mac (bridge host) | Resolve from the pair URI; must be on the same LAN |
 | Package id | `ai.terminalharbor.terminal_harbor_mobile` |
 
 The Mac and phone must be on the same LAN; the bridge listens on port 7780.
@@ -31,14 +31,16 @@ export PATH="/Users/example/flutter/bin:$PATH"
 flutter analyze
 flutter test
 flutter build apk --debug
-adb -s 192.0.2.151:5555 install -r build/app/outputs/flutter-apk/app-debug.apk
-adb -s 192.0.2.151:5555 shell monkey -p ai.terminalharbor.terminal_harbor_mobile \
+adb devices -l
+adb -s <device-ip>:5555 install -r build/app/outputs/flutter-apk/app-debug.apk
+adb -s <device-ip>:5555 shell monkey -p ai.terminalharbor.terminal_harbor_mobile \
   -c android.intent.category.LAUNCHER 1
 ```
 
 The desktop side must run a freshly built `wezterm-gui`
 (`cargo build -p wezterm-gui` in the terminal-harbor repo) or the bridge
-will lack the newest endpoints.
+will lack the newest session fields. Deploy/restart the desktop first, then
+install the mobile APK when changing the shared API contract.
 
 ## Implementation notes
 
@@ -69,9 +71,10 @@ Japanese mode) and `onSubmitted` is kept as a fallback path.
 ### State management
 
 Single `ChangeNotifier` (`HarborAppState`) with `provider`; screens are
-phase-driven (`loading` / `needsPairing` / `ready`), only the detail screen
-is pushed with `Navigator`. `HarborApiClient` takes an injectable
-`http.Client` for tests.
+phase-driven (`deviceList` / `pairing` / `connecting` / `ready`), and only the
+workspace detail screen is pushed with `Navigator`. Bootstrap reads local
+secure storage only; network access starts after the user selects a device.
+`HarborApiClient` takes an injectable `http.Client` for tests.
 
 ### Pairing
 
@@ -79,3 +82,82 @@ QR scan (`mobile_scanner`) or manual paste of `harbor://pair?...`. The
 desktop opens the QR as a PNG in the image viewer and copies the URI to the
 clipboard when **Pair mobile** is clicked — text-cell QR codes are too
 distorted to scan, so no in-terminal QR exists anymore.
+
+### Multiple paired devices and secure storage
+
+- `PairedDevice` owns the local ID, bridge URL, token, Mac computer name, and
+  host name. `HarborCredentials` remains the minimal active API credential.
+- `CredentialStore` serializes all records under
+  `harbor_paired_devices_v1` in `flutter_secure_storage`.
+- Legacy `harbor_base_url` plus `harbor_device_token` values migrate once to a
+  UUID-backed record. Keep these legacy reads until upgrades from app 1.0.0 no
+  longer need to be supported.
+- `base_url` is the deduplication key. Re-pairing the same URL replaces the
+  token; address changes are not automatically reconciled.
+- Never log the encoded list or `device_token`. Device names, host names, and
+  URLs may be logged for diagnostics, but URLs still reveal LAN topology.
+
+Code ownership is split as follows:
+
+| File | Responsibility |
+|---|---|
+| `lib/core/storage/credentials.dart` | Record schema, persistence, migration, and URL deduplication |
+| `lib/core/app_state.dart` | Device-list phases and connection lifecycle |
+| `lib/core/api/client.dart` | Session parsing and active bearer credentials |
+| `lib/features/devices/paired_device_list_screen.dart` | User-facing list and local removal |
+
+### Desktop session metadata
+
+Updated desktop builds return both fields from `GET /v1/session`:
+
+```json
+{
+  "ok": true,
+  "version": "1.0.0",
+  "device_name": "Example MacBook Air",
+  "host_name": "example-macbook-air.local"
+}
+```
+
+On macOS, `device_name` comes from `/usr/sbin/scutil --get ComputerName` and
+falls back to `host_name`. The mobile parser must continue accepting responses
+without `device_name` so an older desktop remains usable.
+
+### Tests and release checks
+
+Run before deploying:
+
+```sh
+flutter analyze
+flutter test
+flutter build apk --debug
+```
+
+The tests cover multi-record persistence, legacy migration, URL deduplication,
+session compatibility, no-network bootstrap, successful/failed selection, and
+device/host labels. In the desktop repo also run:
+
+```sh
+cargo test -p wezterm-gui harbor_mobile::tests
+```
+
+For an end-to-end check, retain two pairings, restart the app, verify the list
+appears without contacting either Mac, connect to each Mac, switch back without
+losing either token, and remove only one record.
+
+### Troubleshooting
+
+- **Only an IP address is shown:** select the device once to refresh session
+  metadata. If it remains an IP, rebuild and restart the desktop bridge with
+  `device_name` support.
+- **Selection returns to the device list:** the pairing is intentionally kept.
+  Check same-LAN connectivity, port 7780, the desktop process, and token
+  validity before removing/re-pairing.
+- **An old pairing reappears after upgrade:** inspect migration behavior for
+  the two legacy keys and `harbor_paired_devices_v1`; do not print token values.
+- **Removed phones remain counted on desktop:** mobile removal is local-only.
+  There is no bridge revoke API yet; clear desktop bridge state only as an
+  explicit administrative action.
+- **A full mobile reset is required:** clearing app storage from Android
+  settings (or `adb shell pm clear ai.terminalharbor.terminal_harbor_mobile`)
+  permanently removes every locally stored pairing and requires re-pairing.

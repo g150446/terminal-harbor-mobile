@@ -53,6 +53,11 @@ class _PairScreenState extends State<PairScreen> {
     final state = context.watch<HarborAppState>();
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Back to devices',
+          onPressed: state.busy ? null : state.showDeviceList,
+          icon: const Icon(Icons.arrow_back),
+        ),
         title: const Text('Pair Terminal Harbor'),
         actions: [
           TextButton(

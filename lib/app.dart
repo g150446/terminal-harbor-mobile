@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'core/app_state.dart';
+import 'features/devices/paired_device_list_screen.dart';
 import 'features/onboarding/pair_screen.dart';
 import 'features/workspaces/workspace_list_screen.dart';
 
@@ -52,12 +53,28 @@ class _RootState extends State<_Root> {
   Widget build(BuildContext context) {
     final state = context.watch<HarborAppState>();
     switch (state.phase) {
-      case AppPhase.loading:
-        return const Scaffold(
-          body: Center(child: CircularProgressIndicator()),
-        );
-      case AppPhase.needsPairing:
+      case AppPhase.deviceList:
+        return const PairedDeviceListScreen();
+      case AppPhase.pairing:
         return const PairScreen();
+      case AppPhase.connecting:
+        return Scaffold(
+          body: SafeArea(
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 20),
+                  Text(
+                    'Connecting to ${state.activeDevice?.displayName ?? 'device'}…',
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
       case AppPhase.ready:
         return const WorkspaceListScreen();
     }

@@ -5,6 +5,7 @@ Flutter client for remote workspace control of [Terminal Harbor](https://github.
 ## Features
 
 - Pair with the desktop app by scanning a **QR code** (or paste `harbor://pair?...`)
+- Keep multiple paired desktops and choose which one to connect to
 - List Harbor workspaces and agent activity
 - Switch the active workspace
 - **Mirror the active pane's screen** (plain text, last 60 lines, polled every second)
@@ -28,6 +29,21 @@ harbor://pair?v=1&host=<lan-ip>&port=7780&tls=0&token=<one-time>
 2. On phone: scan the QR (or use Manual and paste the URI)
 3. The app exchanges the one-time token for a device token stored in secure storage
 
+## Paired devices
+
+- The app always opens on **Paired devices** and does not contact every saved
+  desktop at startup.
+- Tap a desktop to check its session and load its workspaces. Use **Add device**
+  to retain another pairing.
+- The primary label is the Mac computer name and the secondary label is its
+  network host name. Descriptive names require a desktop build whose
+  `/v1/session` response includes `device_name`; older builds fall back to the
+  host name or address.
+- **Switch device** returns from Workspaces to the list without deleting the
+  token. **Remove** in a device's menu deletes only that pairing from the phone.
+- There is currently no server-side revoke endpoint. Removing a pairing does
+  not delete the corresponding record from the desktop bridge.
+
 ## Develop
 
 ```sh
@@ -36,6 +52,14 @@ flutter pub get
 flutter test
 flutter run
 ```
+
+When changing the session or pairing contract, build and restart the desktop
+`wezterm-gui` before validating the mobile app. See
+[`docs/development.md`](docs/development.md) for storage migration, compatibility,
+testing, and troubleshooting notes.
+
+Maintenance, release, security, incident response, and rollback procedures are
+documented in [`docs/operations.md`](docs/operations.md).
 
 ### Android Wi‑Fi debugging
 

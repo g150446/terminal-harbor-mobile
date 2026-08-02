@@ -17,6 +17,14 @@ class HarborApiException implements Exception {
   String toString() => message;
 }
 
+class HarborSession {
+  const HarborSession({required this.version, this.deviceName, this.hostName});
+
+  final String version;
+  final String? deviceName;
+  final String? hostName;
+}
+
 class HarborApiClient {
   HarborApiClient({http.Client? httpClient}) : _http = httpClient ?? http.Client();
 
@@ -59,7 +67,7 @@ class HarborApiClient {
     return credentials;
   }
 
-  Future<void> checkSession() async {
+  Future<HarborSession> checkSession() async {
     final response = await _authorizedGet('/v1/session');
     if (response.statusCode != 200) {
       throw HarborApiException(
@@ -67,6 +75,12 @@ class HarborApiClient {
         statusCode: response.statusCode,
       );
     }
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    return HarborSession(
+      version: body['version'] as String? ?? 'unknown',
+      deviceName: body['device_name'] as String?,
+      hostName: body['host_name'] as String?,
+    );
   }
 
   Future<List<HarborWorkspace>> listWorkspaces() async {

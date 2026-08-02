@@ -51,33 +51,9 @@ class WorkspaceListScreen extends StatelessWidget {
             icon: const Icon(Icons.refresh),
           ),
           IconButton(
-            tooltip: 'Disconnect',
-            onPressed: () async {
-              final ok = await showDialog<bool>(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('Disconnect?'),
-                  content: const Text(
-                    'This removes the pairing token from the phone. '
-                    'Scan a new QR code to reconnect.',
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context, false),
-                      child: const Text('Cancel'),
-                    ),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(context, true),
-                      child: const Text('Disconnect'),
-                    ),
-                  ],
-                ),
-              );
-              if (ok == true) {
-                await state.disconnect();
-              }
-            },
-            icon: const Icon(Icons.link_off),
+            tooltip: 'Switch device',
+            onPressed: state.showDeviceList,
+            icon: const Icon(Icons.devices),
           ),
         ],
       ),

@@ -152,6 +152,9 @@ components:
           type: boolean
         version:
           type: string
+        device_name:
+          type: string
+          description: Friendly computer name, when available
         host_name:
           type: string
     PairResponse:
