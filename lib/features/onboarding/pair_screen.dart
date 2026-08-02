@@ -39,9 +39,9 @@ class _PairScreenState extends State<PairScreen> {
       if (!mounted) return;
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
       await _scannerController.start();
     } finally {
       if (mounted) setState(() => _handling = false);
@@ -73,21 +73,23 @@ class _PairScreenState extends State<PairScreen> {
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
               child: Text(
                 'Scan the QR code shown in the Terminal Harbor sidebar '
-                '(Pair mobile). Same Wi‑Fi as the desktop is required.',
+                '(Pair mobile). Connect through Tailscale or the same local '
+                'network as the desktop.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
             ),
             if (state.error != null)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 4,
+                ),
                 child: Text(
                   state.error!,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
-            Expanded(
-              child: _showManual ? _buildManual() : _buildScanner(),
-            ),
+            Expanded(child: _showManual ? _buildManual() : _buildScanner()),
             if (_handling || state.busy)
               const LinearProgressIndicator(minHeight: 2),
           ],
@@ -104,7 +106,9 @@ class _PairScreenState extends State<PairScreen> {
         child: MobileScanner(
           controller: _scannerController,
           onDetect: (capture) {
-            final barcode = capture.barcodes.isEmpty ? null : capture.barcodes.first;
+            final barcode = capture.barcodes.isEmpty
+                ? null
+                : capture.barcodes.first;
             final raw = barcode?.rawValue;
             if (raw != null) {
               _handleRaw(raw);

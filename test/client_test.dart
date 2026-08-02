@@ -5,6 +5,7 @@ import 'package:cryptography/cryptography.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:terminal_harbor_mobile/core/api/client.dart';
+import 'package:terminal_harbor_mobile/core/pairing/pair_uri.dart';
 import 'package:terminal_harbor_mobile/core/storage/credentials.dart';
 
 void main() {
@@ -46,6 +47,33 @@ void main() {
     );
 
     await client.sendInstruction('workspace-1', 'continue');
+  });
+
+  test('creates a workspace for a Mac folder', () async {
+    final client = HarborApiClient(
+      httpClient: MockClient((request) async {
+        expect(request.method, 'POST');
+        expect(request.url.path, '/v1/workspaces');
+        expect(jsonDecode(request.body), {'root': '/Users/test/project'});
+        return http.Response(
+          '{"id":"workspace-2","name":"project","root":"/Users/test/project",'
+          '"activity":"idle","selected":true}',
+          201,
+        );
+      }),
+    );
+    client.setCredentials(
+      const HarborCredentials(
+        baseUrl: 'http://192.168.1.10:7780',
+        deviceToken: 'token',
+      ),
+    );
+
+    final workspace = await client.createWorkspace(root: '/Users/test/project');
+
+    expect(workspace.id, 'workspace-2');
+    expect(workspace.name, 'project');
+    expect(workspace.selected, isTrue);
   });
 
   test('session returns device and host names', () async {
@@ -159,5 +187,82 @@ void main() {
     );
 
     expect(client.checkIdentity(), throwsA(isA<HarborApiException>()));
+  });
+
+  test('pairing falls back from Tailscale HTTPS to direct Tailscale', () async {
+    final requestedHosts = <String>[];
+    final client = HarborApiClient(
+      httpClient: MockClient((request) async {
+        requestedHosts.add(request.url.host);
+        if (request.url.host == 'mac.example.ts.net') {
+          throw http.ClientException('unreachable', request.url);
+        }
+
+        final requestJson = jsonDecode(request.body) as Map<String, dynamic>;
+        final clientId = requestJson['client_id'] as String;
+        final clientNonce = base64Url.decode(
+          (requestJson['client_nonce'] as String).padRight(44, '='),
+        );
+        final key = await Hkdf(hmac: Hmac.sha256(), outputLength: 32).deriveKey(
+          secretKey: SecretKey(utf8.encode('pair-token')),
+          nonce: utf8.encode('server-one'),
+          info: [
+            ...utf8.encode('terminal-harbor/device/v2\u0000'),
+            ...utf8.encode(clientId),
+            0,
+            ...clientNonce,
+          ],
+        );
+        final body = jsonEncode({
+          'server_id': 'server-one',
+          'client_id': clientId,
+          'endpoints': const [],
+        });
+        final hash = await Sha256().hash(utf8.encode(body));
+        final hashHex = hash.bytes
+            .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+            .join();
+        final canonical =
+            'TH-HMAC-V1-RESPONSE\n${request.headers['X-Harbor-Nonce']}\n200\n$hashHex';
+        final signature = await Hmac.sha256().calculateMac(
+          utf8.encode(canonical),
+          secretKey: key,
+        );
+        return http.Response(
+          body,
+          200,
+          headers: {
+            'X-Harbor-Response-Signature': base64Url
+                .encode(signature.bytes)
+                .replaceAll('=', ''),
+          },
+        );
+      }),
+    );
+    const payload = PairPayload(
+      version: 1,
+      host: '192.168.1.20',
+      port: 7780,
+      tls: false,
+      token: 'pair-token',
+      serverId: 'server-one',
+      auth: 'hmac-sha256-v1',
+      endpoints: [
+        HarborEndpoint(
+          kind: EndpointKind.tailscaleHttps,
+          url: 'https://mac.example.ts.net',
+        ),
+        HarborEndpoint(
+          kind: EndpointKind.tailscaleDirect,
+          url: 'http://100.64.0.10:7780',
+        ),
+        HarborEndpoint(kind: EndpointKind.lan, url: 'http://192.168.1.20:7780'),
+      ],
+    );
+
+    final credentials = await client.pair(payload);
+
+    expect(requestedHosts, ['mac.example.ts.net', '100.64.0.10']);
+    expect(credentials.baseUrl, 'http://100.64.0.10:7780');
   });
 }

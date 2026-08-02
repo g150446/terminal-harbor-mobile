@@ -25,6 +25,24 @@ class PairPayload {
 
   bool get supportsHmac => serverId != null && auth == 'hmac-sha256-v1';
 
+  List<HarborEndpoint> get pairingEndpoints {
+    final candidates = <HarborEndpoint>{...endpoints};
+    if (!candidates.any((endpoint) => endpoint.url == baseUrl)) {
+      candidates.add(HarborEndpoint(kind: EndpointKind.legacy, url: baseUrl));
+    }
+    final ordered = candidates.toList()
+      ..sort((a, b) {
+        const rank = {
+          EndpointKind.tailscaleHttps: 0,
+          EndpointKind.tailscaleDirect: 1,
+          EndpointKind.lan: 2,
+          EndpointKind.legacy: 3,
+        };
+        return rank[a.kind]!.compareTo(rank[b.kind]!);
+      });
+    return List.unmodifiable(ordered);
+  }
+
   String get baseUrl {
     final scheme = tls ? 'https' : 'http';
     return '$scheme://$host:$port';

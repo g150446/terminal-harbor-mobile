@@ -71,6 +71,19 @@ Enter / numpad-Enter `KeyDownEvent`s:
 `textInputAction` is `TextInputAction.done` (reliably delivered by Gboard in
 Japanese mode) and `onSubmitted` is kept as a fallback path.
 
+### Remote workspace creation
+
+`WorkspaceListScreen` exposes **New workspace** and calls
+`HarborAppState.createWorkspace`, which sends `POST /v1/workspaces` and then
+refreshes the list. The optional value is a desktop path, not an Android path.
+The desktop owns path validation, persistence, mux workspace creation, and GUI
+activation.
+
+Do not replace the dialog's `TextFormField.initialValue` with a short-lived
+controller that is disposed as soon as `showDialog` returns. Flutter can still
+build the closing route during its reverse animation. The regression is covered
+in `test/widget_test.dart`.
+
 ### State management
 
 Single `ChangeNotifier` (`HarborAppState`) with `provider`; screens are

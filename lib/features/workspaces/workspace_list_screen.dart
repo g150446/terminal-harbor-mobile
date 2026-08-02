@@ -8,6 +8,58 @@ import 'workspace_detail_screen.dart';
 class WorkspaceListScreen extends StatelessWidget {
   const WorkspaceListScreen({super.key});
 
+  Future<void> _createWorkspace(BuildContext context) async {
+    final state = context.read<HarborAppState>();
+    final selectedRoot = state.workspaces
+        .where((workspace) => workspace.selected)
+        .map((workspace) => workspace.root)
+        .whereType<String>()
+        .firstOrNull;
+    var rootValue = selectedRoot ?? '';
+    final root = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('New workspace'),
+        content: TextFormField(
+          initialValue: rootValue,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Folder on Mac',
+            hintText: '/Users/name/projects/project',
+            helperText: 'Leave blank to use the current workspace folder.',
+          ),
+          onChanged: (value) => rootValue = value,
+          onFieldSubmitted: (value) => Navigator.of(dialogContext).pop(value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(rootValue),
+            child: const Text('Create'),
+          ),
+        ],
+      ),
+    );
+    if (root == null || !context.mounted) return;
+    try {
+      final workspace = await state.createWorkspace(root: root);
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Created ${workspace.name}')));
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    }
+  }
+
   Color _activityColor(BuildContext context, WorkspaceActivity activity) {
     final scheme = Theme.of(context).colorScheme;
     switch (activity) {
@@ -42,9 +94,9 @@ class WorkspaceListScreen extends StatelessWidget {
                       await state.refreshWorkspaces();
                     } catch (e) {
                       if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(e.toString())),
-                        );
+                        ScaffoldMessenger.of(
+                          context,
+                        ).showSnackBar(SnackBar(content: Text(e.toString())));
                       }
                     }
                   },
@@ -67,7 +119,7 @@ class WorkspaceListScreen extends StatelessWidget {
                     child: Text(
                       state.busy
                           ? 'Loading…'
-                          : 'No workspaces yet.\nOpen Terminal Harbor on your desktop.',
+                          : 'No workspaces yet.\nTap + to create one.',
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -77,7 +129,9 @@ class WorkspaceListScreen extends StatelessWidget {
                       child: Text(
                         state.error!,
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: Theme.of(context).colorScheme.error),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
                       ),
                     ),
                 ],
@@ -98,14 +152,19 @@ class WorkspaceListScreen extends StatelessWidget {
                     subtitle: Text(
                       [
                         ws.activity.label,
-                        if (ws.process != null && ws.process!.isNotEmpty) ws.process!,
-                        if (ws.message != null && ws.message!.isNotEmpty) ws.message!,
+                        if (ws.process != null && ws.process!.isNotEmpty)
+                          ws.process!,
+                        if (ws.message != null && ws.message!.isNotEmpty)
+                          ws.message!,
                       ].join(' · '),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                     trailing: ws.selected
-                        ? const Icon(Icons.check_circle, color: Color(0xFF1EB8A4))
+                        ? const Icon(
+                            Icons.check_circle,
+                            color: Color(0xFF1EB8A4),
+                          )
                         : const Icon(Icons.chevron_right),
                     onTap: () async {
                       try {
@@ -119,20 +178,26 @@ class WorkspaceListScreen extends StatelessWidget {
                         );
                         await Navigator.of(context).push(
                           MaterialPageRoute(
-                            builder: (_) => WorkspaceDetailScreen(workspaceId: updated.id),
+                            builder: (_) =>
+                                WorkspaceDetailScreen(workspaceId: updated.id),
                           ),
                         );
                       } catch (e) {
                         if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(e.toString())),
-                          );
+                          ScaffoldMessenger.of(
+                            context,
+                          ).showSnackBar(SnackBar(content: Text(e.toString())));
                         }
                       }
                     },
                   );
                 },
               ),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: state.busy ? null : () => _createWorkspace(context),
+        icon: const Icon(Icons.add),
+        label: const Text('New workspace'),
       ),
     );
   }

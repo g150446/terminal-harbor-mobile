@@ -88,6 +88,33 @@ desktop reachable over Tailscale or the same LAN:
 6. Remove one device and confirm that the other pairing remains usable.
 7. Pair the same bridge URL again and confirm that it updates the existing entry
    rather than creating a duplicate.
+8. From the workspace list, create one workspace with the prefilled current
+   desktop directory and another with an explicit existing absolute path. Confirm
+   that Terminal Harbor activates each workspace and the mobile list refreshes.
+9. Open and cancel the **New workspace** dialog. Confirm that the dialog closes
+   without a Flutter red error screen. Submit a relative or missing path and
+   confirm that the app shows a recoverable error without leaving the list.
+
+## Remote workspace creation
+
+`POST /v1/workspaces` creates and requests activation of a desktop workspace.
+The JSON body may contain `root`, which must be an existing absolute directory
+on the desktop. If `root` is absent or blank, the bridge uses the selected
+workspace root and then the desktop home directory as a fallback. A successful
+response is `201` with the created workspace record.
+
+This endpoint changes the shared mobile/desktop contract. Deploy and restart
+the desktop GUI before installing the mobile build; merely replacing the app
+bundle leaves the old bridge process listening on port `7780`. After restart,
+verify the listener PID changed and exercise creation through an existing HMAC
+pairing. Do not include requested paths, signed headers, pairing URIs, or bridge
+state in public diagnostics.
+
+The create dialog deliberately uses `TextFormField.initialValue` rather than a
+manually disposed `TextEditingController`. A dialog route can render frames
+during its closing animation after `showDialog` completes; disposing its input
+controller immediately caused a full-screen Flutter error. Keep the widget test
+`closing the new workspace dialog keeps input valid` when changing this flow.
 
 ## Build and distribution status
 
@@ -192,6 +219,9 @@ sharing reports outside the trusted maintenance team.
 | HMAC requests fail on every endpoint | Confirm phone and Mac clocks are within five minutes, then check that the saved `client_id` still exists in the desktop device store. Never copy a secret into logs. |
 | Mac moved to a new LAN address | Confirm Bonjour traffic is allowed and `_terminal-harbor._tcp` is advertised. Discovery is bounded and only results with the saved `server_id` are eligible; retry after the desktop bridge is healthy. |
 | Workspaces load but screen/instructions fail | Check the specific screen or instruction endpoint against the OpenAPI contract and verify the desktop and mobile builds were deployed in the required order. |
+| Workspace creation returns `404` | The running desktop GUI predates `POST /v1/workspaces`. Build, deploy, and session-preserving restart the desktop before retrying. |
+| Workspace creation returns `400` | Use an existing absolute path on the Mac. Blank input uses the selected workspace root or Mac home directory. |
+| Full-screen red error after closing the create dialog | Confirm the mobile build includes the controller-free dialog and run the widget regression test. Restarting the app is safe; paired credentials remain stored. |
 | Removed phone still appears on desktop | Expected with the current local-only removal behavior. Perform desktop-side cleanup only as an explicit administrative action. |
 | Wi-Fi ADB cannot connect | Reconnect USB, unlock and authorize the phone, confirm the same Wi-Fi network, then run `scripts/adb-wifi.sh status` followed by `scripts/adb-wifi.sh on`. |
 

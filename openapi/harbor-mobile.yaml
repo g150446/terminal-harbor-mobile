@@ -92,6 +92,29 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/Workspace"
+    post:
+      summary: Create and activate a Harbor workspace
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                root:
+                  type: string
+                  description: Absolute directory path on the Mac. Defaults to the active workspace directory or home.
+      responses:
+        "201":
+          description: Created and activation requested
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workspace"
+        "400":
+          description: Invalid or unavailable directory
   /v1/workspaces/{id}/activate:
     post:
       summary: Switch active workspace

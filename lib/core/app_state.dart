@@ -300,6 +300,30 @@ class HarborAppState extends ChangeNotifier {
     }
   }
 
+  Future<HarborWorkspace> createWorkspace({String? root}) async {
+    final normalizedRoot = root?.trim();
+    busy = true;
+    error = null;
+    notifyListeners();
+    try {
+      final workspace = await _client.createWorkspace(
+        root: normalizedRoot == null || normalizedRoot.isEmpty
+            ? null
+            : normalizedRoot,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      workspaces = await _client.listWorkspaces();
+      return workspaces.where((item) => item.id == workspace.id).firstOrNull ??
+          workspace;
+    } catch (e) {
+      error = e.toString();
+      rethrow;
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> sendInstruction(HarborWorkspace workspace, String text) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;

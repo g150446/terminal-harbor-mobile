@@ -69,6 +69,17 @@ void main() {
     expect(state.pairedDevices.single.id, device.id);
     expect(state.pairedDevices.single.deviceToken, 'new-token');
   });
+
+  test('creating a workspace trims its root and refreshes the list', () async {
+    final client = _FakeClient();
+    final state = HarborAppState(client: client, store: _FakeStore([device]));
+
+    final created = await state.createWorkspace(root: '  /Users/test/new  ');
+
+    expect(client.createdRoot, '/Users/test/new');
+    expect(created.id, 'workspace-2');
+    expect(state.workspaces.single.id, 'workspace-2');
+  });
 }
 
 class _FakeStore extends CredentialStore {
@@ -98,6 +109,8 @@ class _FakeClient extends HarborApiClient {
 
   final bool failSession;
   int sessionChecks = 0;
+  String? createdRoot;
+  bool workspaceCreated = false;
 
   @override
   Future<HarborCredentials> pair(
@@ -124,12 +137,24 @@ class _FakeClient extends HarborApiClient {
   }
 
   @override
-  Future<List<HarborWorkspace>> listWorkspaces() async => const [
+  Future<List<HarborWorkspace>> listWorkspaces() async => [
     HarborWorkspace(
-      id: 'workspace-1',
-      name: 'Project',
+      id: workspaceCreated ? 'workspace-2' : 'workspace-1',
+      name: workspaceCreated ? 'new' : 'Project',
       activity: WorkspaceActivity.idle,
       selected: true,
     ),
   ];
+
+  @override
+  Future<HarborWorkspace> createWorkspace({String? root}) async {
+    createdRoot = root;
+    workspaceCreated = true;
+    return const HarborWorkspace(
+      id: 'workspace-2',
+      name: 'new',
+      activity: WorkspaceActivity.idle,
+      selected: true,
+    );
+  }
 }

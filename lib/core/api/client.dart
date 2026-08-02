@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -78,14 +79,31 @@ class HarborApiClient {
       clientId,
       clientNonce,
     );
-    final response = await _request(
-      method: 'POST',
-      baseUrl: payload.baseUrl,
-      path: '/v1/pair',
-      body: requestBody,
-      signingKey: utf8.encode(payload.token),
-      responseKey: key,
-    );
+    http.Response? response;
+    HarborEndpoint? connectedEndpoint;
+    for (final endpoint in payload.pairingEndpoints) {
+      try {
+        response = await _request(
+          method: 'POST',
+          baseUrl: endpoint.url,
+          path: '/v1/pair',
+          body: requestBody,
+          signingKey: utf8.encode(payload.token),
+          responseKey: key,
+        ).timeout(const Duration(seconds: 3));
+        connectedEndpoint = endpoint;
+        break;
+      } on TimeoutException {
+        continue;
+      } on http.ClientException {
+        continue;
+      }
+    }
+    if (response == null || connectedEndpoint == null) {
+      throw HarborApiException(
+        'Could not reach the Mac through Tailscale or the local network',
+      );
+    }
     _throwUnlessOk(response, 'Pairing failed');
     final json = _jsonMap(response);
     final serverId = json['server_id'] as String?;
@@ -94,7 +112,7 @@ class HarborApiClient {
     }
     final endpoints = _parseEndpoints(json['endpoints']);
     final credentials = HarborCredentials(
-      baseUrl: payload.baseUrl,
+      baseUrl: connectedEndpoint.url,
       deviceToken: 'h2:${_b64(key)}',
       serverId: serverId,
       clientId: json['client_id'] as String? ?? clientId,
@@ -168,6 +186,16 @@ class HarborApiClient {
     return list
         .map((item) => HarborWorkspace.fromJson(item as Map<String, dynamic>))
         .toList();
+  }
+
+  Future<HarborWorkspace> createWorkspace({String? root}) async {
+    final response = await _authorizedRequest(
+      'POST',
+      '/v1/workspaces',
+      body: utf8.encode(jsonEncode({'root': ?root})),
+    );
+    _throwUnlessOk(response, 'Failed to create workspace');
+    return HarborWorkspace.fromJson(_jsonMap(response));
   }
 
   Future<void> activateWorkspace(String id) async {
@@ -266,8 +294,7 @@ class HarborApiClient {
     final expectedKey = responseKey ?? signingKey;
     final responseSignature = response.headers.entries
         .where(
-          (entry) =>
-              entry.key.toLowerCase() == 'x-harbor-response-signature',
+          (entry) => entry.key.toLowerCase() == 'x-harbor-response-signature',
         )
         .map((entry) => entry.value)
         .firstOrNull;
@@ -358,7 +385,7 @@ class HarborApiClient {
   }
 
   void _throwUnlessOk(http.Response response, String fallback) {
-    if (response.statusCode == 200) return;
+    if (response.statusCode >= 200 && response.statusCode < 300) return;
     String message = '$fallback (${response.statusCode})';
     try {
       final value = jsonDecode(response.body);

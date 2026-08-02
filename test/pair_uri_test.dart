@@ -60,5 +60,9 @@ void main() {
     expect(parsed.supportsHmac, isTrue);
     expect(parsed.serverId, original.serverId);
     expect(parsed.endpoints, original.endpoints);
+    expect(parsed.pairingEndpoints.map((endpoint) => endpoint.kind), [
+      EndpointKind.tailscaleHttps,
+      EndpointKind.lan,
+    ]);
   });
 }
