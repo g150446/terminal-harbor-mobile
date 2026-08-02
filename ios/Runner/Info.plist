@@ -70,9 +70,15 @@
 	<string>Camera is used to scan the Terminal Harbor pairing QR code.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Terminal Harbor connects to your desktop on the local network.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_terminal-harbor._tcp</string>
+	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
+		<true/>
+		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
 </dict>

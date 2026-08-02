@@ -5,6 +5,11 @@ info:
   description: >
     Local LAN bridge between Terminal Harbor desktop and the mobile app.
     Pair once via QR (harbor://pair), then call authenticated endpoints.
+    New clients use hmac-sha256-v1 headers: X-Harbor-Client-Id,
+    X-Harbor-Timestamp, X-Harbor-Nonce, and X-Harbor-Signature. The canonical
+    request is TH-HMAC-V1, method, raw path/query, timestamp, nonce, and the
+    lowercase SHA-256 body hash joined by LF. Responses return
+    X-Harbor-Response-Signature bound to request nonce, status, and body hash.
 servers:
   - url: http://{host}:{port}
     variables:
@@ -13,6 +18,17 @@ servers:
       port:
         default: "7780"
 paths:
+  /v1/identity:
+    get:
+      summary: Stable desktop identity and authentication capabilities
+      description: HMAC clients sign this request and require a signed response before using an endpoint.
+      responses:
+        "200":
+          description: Identity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Identity"
   /v1/session:
     get:
       summary: Connection check
@@ -40,6 +56,15 @@ paths:
                   type: string
                 device_name:
                   type: string
+                auth_version:
+                  type: string
+                  enum: [hmac-sha256-v1]
+                client_id:
+                  type: string
+                  format: uuid
+                client_nonce:
+                  type: string
+                  description: Base64url-encoded 32-byte nonce used for HKDF.
       responses:
         "200":
           description: Paired
@@ -157,6 +182,20 @@ components:
           description: Friendly computer name, when available
         host_name:
           type: string
+        server_id:
+          type: string
+          format: uuid
+        client_id:
+          type: string
+          format: uuid
+        auth_versions:
+          type: array
+          items:
+            type: string
+        endpoints:
+          type: array
+          items:
+            $ref: "#/components/schemas/Endpoint"
     PairResponse:
       type: object
       required: [device_token, base_url]
@@ -168,6 +207,43 @@ components:
         expires_in_sec:
           type: integer
           nullable: true
+        server_id:
+          type: string
+          format: uuid
+        client_id:
+          type: string
+          format: uuid
+        auth_versions:
+          type: array
+          items:
+            type: string
+        endpoints:
+          type: array
+          items:
+            $ref: "#/components/schemas/Endpoint"
+    Identity:
+      type: object
+      required: [server_id, version, auth_versions]
+      properties:
+        server_id:
+          type: string
+          format: uuid
+        version:
+          type: string
+        auth_versions:
+          type: array
+          items:
+            type: string
+    Endpoint:
+      type: object
+      required: [kind, url]
+      properties:
+        kind:
+          type: string
+          enum: [tailscale_https, tailscale_direct, lan]
+        url:
+          type: string
+          format: uri
     Screen:
       type: object
       required: [text, lines, alt_screen]

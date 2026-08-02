@@ -10,11 +10,12 @@ and the non-obvious implementation decisions).
 | Flutter | `/Users/example/flutter/bin` (add to `PATH`) |
 | adb | `/Users/example/Library/Android/sdk/platform-tools/adb` |
 | Android NDK | `28.2.13676358` (was manually extracted after curl timeouts) |
-| Test device | motorola razr 50s; resolve the current WiFi ADB address with `adb devices -l` |
-| Mac (bridge host) | Resolve from the pair URI; must be on the same LAN |
+| Test device | motorola razr 50s (arm64); resolve the current Wi-Fi or Tailscale ADB address with `adb devices -l` |
+| Mac (bridge host) | Resolve from the pair URI; reachable over Tailscale or the same LAN |
 | Package id | `ai.terminalharbor.terminal_harbor_mobile` |
 
-The Mac and phone must be on the same LAN; the bridge listens on port 7780.
+The bridge listens on port 7780. The phone reaches it through a saved Tailscale
+endpoint or the same LAN; mDNS can recover a changed LAN address.
 
 ## WiFi ADB helper
 
@@ -31,8 +32,10 @@ export PATH="/Users/example/flutter/bin:$PATH"
 flutter analyze
 flutter test
 flutter build apk --debug
+flutter build apk --release --target-platform android-arm64 --split-per-abi
 adb devices -l
-adb -s <device-ip>:5555 install -r build/app/outputs/flutter-apk/app-debug.apk
+adb -s <device-ip>:5555 install -r \
+  build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
 adb -s <device-ip>:5555 shell monkey -p ai.terminalharbor.terminal_harbor_mobile \
   -c android.intent.category.LAUNCHER 1
 ```
@@ -85,37 +88,60 @@ distorted to scan, so no in-terminal QR exists anymore.
 
 ### Multiple paired devices and secure storage
 
-- `PairedDevice` owns the local ID, bridge URL, token, Mac computer name, and
-  host name. `HarborCredentials` remains the minimal active API credential.
+- `PairedDevice` owns the local ID, stable server/client IDs, HMAC secret,
+  typed endpoints, last successful endpoint, LAN-fallback consent, and display
+  names. `HarborCredentials` remains the minimal active API credential.
 - `CredentialStore` serializes all records under
-  `harbor_paired_devices_v1` in `flutter_secure_storage`.
-- Legacy `harbor_base_url` plus `harbor_device_token` values migrate once to a
-  UUID-backed record. Keep these legacy reads until upgrades from app 1.0.0 no
-  longer need to be supported.
-- `base_url` is the deduplication key. Re-pairing the same URL replaces the
-  token; address changes are not automatically reconciled.
-- Never log the encoded list or `device_token`. Device names, host names, and
-  URLs may be logged for diagnostics, but URLs still reveal LAN topology.
+  `harbor_paired_devices_v2` in `flutter_secure_storage`.
+- The legacy scalar keys migrate through the v1 record shape to v2. Old values
+  are deleted only after the v2 write is read back and verified. Keep both
+  migration paths until upgrades from all deployed older versions are no longer
+  supported.
+- `server_id` is the primary deduplication key. URL deduplication remains only
+  for records that have no server ID.
+- Never log the encoded list, `device_token`, HMAC secret, pair URI, or QR.
+  Names and endpoints may be useful diagnostics but still reveal topology.
+
+### Endpoint selection and discovery
+
+Connection attempts prefer saved Tailscale HTTPS/direct endpoints, then the
+last successful LAN endpoint. If those fail and the record has a `server_id`,
+Bonjour discovery runs for five seconds for `_terminal-harbor._tcp`. Remaining
+saved LAN endpoints are tried last. LAN use requires recorded user consent.
+
+Every HMAC endpoint is checked with signed `/v1/identity`; its `server_id` must
+match the saved record before session data is accepted. Do not weaken this to a
+host-name or IP comparison. Legacy Bearer records are upgraded in place after a
+session response supplies server/client IDs.
 
 Code ownership is split as follows:
 
 | File | Responsibility |
 |---|---|
-| `lib/core/storage/credentials.dart` | Record schema, persistence, migration, and URL deduplication |
-| `lib/core/app_state.dart` | Device-list phases and connection lifecycle |
-| `lib/core/api/client.dart` | Session parsing and active bearer credentials |
+| `lib/core/storage/credentials.dart` | Record schema, v1/v2 migration, endpoint ordering, and identity deduplication |
+| `lib/core/app_state.dart` | Device-list phases, endpoint fallback, and connection lifecycle |
+| `lib/core/api/client.dart` | Pairing, HMAC request/response verification, and legacy Bearer compatibility |
+| `lib/core/discovery/harbor_discovery.dart` | Bounded Bonjour discovery by stable server ID |
 | `lib/features/devices/paired_device_list_screen.dart` | User-facing list and local removal |
 
 ### Desktop session metadata
 
-Updated desktop builds return both fields from `GET /v1/session`:
+Updated desktop builds return stable identity, authentication capabilities, and
+current endpoints from `GET /v1/session` in addition to display metadata:
 
 ```json
 {
   "ok": true,
   "version": "1.0.0",
   "device_name": "Example MacBook Air",
-  "host_name": "example-macbook-air.local"
+  "host_name": "example-macbook-air.local",
+  "server_id": "<uuid>",
+  "client_id": "<uuid>",
+  "auth_versions": ["hmac-sha256-v1"],
+  "endpoints": [
+    {"kind": "tailscale_direct", "url": "http://<tailscale-ip>:7780"},
+    {"kind": "lan", "url": "http://<lan-ip>:7780"}
+  ]
 }
 ```
 
@@ -133,9 +159,10 @@ flutter test
 flutter build apk --debug
 ```
 
-The tests cover multi-record persistence, legacy migration, URL deduplication,
-session compatibility, no-network bootstrap, successful/failed selection, and
-device/host labels. In the desktop repo also run:
+The tests cover multi-record persistence, verified v1/v2 migration, stable-ID
+deduplication, HMAC response verification, session compatibility, endpoint
+ordering, no-network bootstrap, successful/failed selection, and device/host
+labels. In the desktop repo also run:
 
 ```sh
 cargo test -p wezterm-gui harbor_mobile::tests
@@ -151,10 +178,11 @@ losing either token, and remove only one record.
   metadata. If it remains an IP, rebuild and restart the desktop bridge with
   `device_name` support.
 - **Selection returns to the device list:** the pairing is intentionally kept.
-  Check same-LAN connectivity, port 7780, the desktop process, and token
-  validity before removing/re-pairing.
+  Check Tailscale/LAN reachability, port 7780, bridge discovery, clock skew, and
+  credential validity before removing/re-pairing.
 - **An old pairing reappears after upgrade:** inspect migration behavior for
-  the two legacy keys and `harbor_paired_devices_v1`; do not print token values.
+  the scalar keys, `harbor_paired_devices_v1`, and
+  `harbor_paired_devices_v2`; do not print secret values.
 - **Removed phones remain counted on desktop:** mobile removal is local-only.
   There is no bridge revoke API yet; clear desktop bridge state only as an
   explicit administrative action.

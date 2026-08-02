@@ -76,4 +76,67 @@ void main() {
     expect(devices.single.id, 'new-id');
     expect(devices.single.deviceToken, 'new-token');
   });
+
+  test('deduplicates changed URLs by stable server ID', () async {
+    final store = CredentialStore();
+    await store.upsert(
+      const PairedDevice(
+        id: 'old-id',
+        baseUrl: 'http://192.168.1.10:7780',
+        deviceToken: 'token',
+        serverId: 'server-one',
+      ),
+    );
+    await store.upsert(
+      const PairedDevice(
+        id: 'new-id',
+        baseUrl: 'http://192.168.1.99:7780',
+        deviceToken: 'token',
+        serverId: 'server-one',
+      ),
+    );
+
+    final devices = await store.loadAll();
+    expect(devices, hasLength(1));
+    expect(devices.single.id, 'new-id');
+    expect(devices.single.baseUrl, 'http://192.168.1.99:7780');
+  });
+
+  test('orders routes by security and last success only within a group', () {
+    const lastLan = HarborEndpoint(
+      kind: EndpointKind.lan,
+      url: 'http://192.168.1.11:7780',
+    );
+    const device = PairedDevice(
+      id: 'one',
+      baseUrl: 'http://192.168.1.10:7780',
+      deviceToken: 'token',
+      endpoints: [
+        HarborEndpoint(kind: EndpointKind.lan, url: 'http://192.168.1.10:7780'),
+        HarborEndpoint(
+          kind: EndpointKind.tailscaleDirect,
+          url: 'http://100.64.0.1:7780',
+        ),
+        HarborEndpoint(
+          kind: EndpointKind.tailscaleHttps,
+          url: 'https://mac.example.ts.net',
+        ),
+        lastLan,
+      ],
+      lastSuccessfulEndpoint: lastLan,
+    );
+
+    expect(
+      device.effectiveEndpoints
+          .take(3)
+          .map((endpoint) => endpoint.kind)
+          .toList(),
+      [
+        EndpointKind.tailscaleHttps,
+        EndpointKind.tailscaleDirect,
+        EndpointKind.lan,
+      ],
+    );
+    expect(device.effectiveEndpoints[2], lastLan);
+  });
 }

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import 'api/client.dart';
+import 'discovery/harbor_discovery.dart';
 import 'models/screen.dart';
 import 'models/workspace.dart';
 import 'pairing/pair_uri.dart';
@@ -10,12 +11,17 @@ import 'storage/credentials.dart';
 enum AppPhase { deviceList, pairing, connecting, ready }
 
 class HarborAppState extends ChangeNotifier {
-  HarborAppState({HarborApiClient? client, CredentialStore? store})
-    : _client = client ?? HarborApiClient(),
-      _store = store ?? CredentialStore();
+  HarborAppState({
+    HarborApiClient? client,
+    CredentialStore? store,
+    HarborDiscovery? discovery,
+  }) : _client = client ?? HarborApiClient(),
+       _store = store ?? CredentialStore(),
+       _discovery = discovery ?? const HarborDiscovery();
 
   final HarborApiClient _client;
   final CredentialStore _store;
+  final HarborDiscovery _discovery;
 
   AppPhase phase = AppPhase.deviceList;
   List<PairedDevice> pairedDevices = const [];
@@ -65,12 +71,43 @@ class HarborAppState extends ChangeNotifier {
       final payload = PairPayload.parse(raw);
       final creds = await _client.pair(payload, deviceName: deviceName);
       final existing = pairedDevices
-          .where((device) => device.baseUrl == creds.baseUrl)
+          .where(
+            (device) =>
+                (creds.serverId != null && device.serverId == creds.serverId) ||
+                device.baseUrl == creds.baseUrl,
+          )
           .firstOrNull;
+      final endpoints = <HarborEndpoint>{
+        ...payload.endpoints,
+        ...creds.endpoints,
+        HarborEndpoint(
+          kind:
+              payload.endpoints
+                  .where((endpoint) => endpoint.url == creds.baseUrl)
+                  .map((endpoint) => endpoint.kind)
+                  .firstOrNull ??
+              EndpointKind.legacy,
+          url: creds.baseUrl,
+        ),
+      }.toList(growable: false);
       var device = PairedDevice(
         id: existing?.id ?? const Uuid().v4(),
         baseUrl: creds.baseUrl,
         deviceToken: creds.deviceToken,
+        serverId: creds.serverId,
+        clientId: creds.clientId,
+        authMode: creds.authMode,
+        endpoints: endpoints,
+        lastSuccessfulEndpoint: endpoints
+            .where((endpoint) => endpoint.url == creds.baseUrl)
+            .firstOrNull,
+        allowLanFallback: endpoints
+            .where((endpoint) => endpoint.url == creds.baseUrl)
+            .any(
+              (endpoint) =>
+                  endpoint.kind == EndpointKind.lan ||
+                  endpoint.kind == EndpointKind.legacy,
+            ),
         deviceName: existing?.deviceName,
         hostName: existing?.hostName,
       );
@@ -81,6 +118,11 @@ class HarborAppState extends ChangeNotifier {
       device = device.copyWith(
         deviceName: session.deviceName,
         hostName: session.hostName,
+        serverId: session.serverId,
+        clientId: session.clientId,
+        endpoints: session.endpoints.isEmpty
+            ? device.endpoints
+            : session.endpoints,
       );
       await _store.upsert(device);
       _replaceDevice(device);
@@ -96,19 +138,111 @@ class HarborAppState extends ChangeNotifier {
     }
   }
 
-  Future<void> connectToDevice(PairedDevice device) async {
+  Future<void> connectToDevice(
+    PairedDevice device, {
+    Future<bool> Function()? confirmLanFallback,
+  }) async {
     activeDevice = device;
     phase = AppPhase.connecting;
     error = null;
     deviceErrors.remove(device.id);
-    _client.setCredentials(device.credentials);
     notifyListeners();
     try {
-      final session = await _client.checkSession();
-      final updated = device.copyWith(
-        deviceName: session.deviceName,
-        hostName: session.hostName,
+      Object? lastError;
+      HarborSession? session;
+      HarborEndpoint? connectedEndpoint;
+      bool? lanAllowed;
+      Future<void> tryCandidates(List<HarborEndpoint> candidates) async {
+        for (final endpoint in candidates) {
+          if (session != null) return;
+          final isLan = endpoint.kind == EndpointKind.lan;
+          if (isLan && !device.allowLanFallback) {
+            lanAllowed ??= await confirmLanFallback?.call() ?? false;
+            if (lanAllowed != true) continue;
+          }
+          try {
+            _client.setCredentials(device.credentialsFor(endpoint));
+            if (device.authMode == HarborAuthMode.hmac) {
+              final identity = await _client.checkIdentity().timeout(
+                const Duration(seconds: 2),
+              );
+              if (identity.serverId != device.serverId) {
+                throw HarborApiException('Mac identity did not match');
+              }
+            }
+            session = await _client.checkSession().timeout(
+              const Duration(seconds: 2),
+            );
+            connectedEndpoint = endpoint;
+            break;
+          } catch (e) {
+            lastError = e;
+            _client.setCredentials(null);
+          }
+        }
+      }
+
+      final savedCandidates = device.effectiveEndpoints;
+      await tryCandidates(
+        savedCandidates
+            .where(
+              (endpoint) =>
+                  endpoint.kind == EndpointKind.tailscaleHttps ||
+                  endpoint.kind == EndpointKind.tailscaleDirect,
+            )
+            .toList(),
       );
+      final lastSuccessful = device.lastSuccessfulEndpoint;
+      if (session == null &&
+          lastSuccessful != null &&
+          (lastSuccessful.kind == EndpointKind.lan ||
+              lastSuccessful.kind == EndpointKind.legacy)) {
+        await tryCandidates([lastSuccessful]);
+      }
+      if (session == null && device.serverId != null) {
+        try {
+          final discovered = await _discovery.findServer(device.serverId!);
+          await tryCandidates(discovered);
+        } catch (e) {
+          lastError = e;
+        }
+      }
+      if (session == null) {
+        await tryCandidates(
+          savedCandidates
+              .where(
+                (endpoint) =>
+                    endpoint.kind == EndpointKind.lan ||
+                    endpoint.kind == EndpointKind.legacy,
+              )
+              .where((endpoint) => endpoint != lastSuccessful)
+              .toList(),
+        );
+      }
+      if (session == null || connectedEndpoint == null) {
+        throw lastError ?? HarborApiException('Mac is unavailable');
+      }
+      final connectedSession = session!;
+      final successfulEndpoint = connectedEndpoint!;
+      var updated = device.copyWith(
+        deviceName: connectedSession.deviceName,
+        hostName: connectedSession.hostName,
+        serverId: connectedSession.serverId,
+        clientId: connectedSession.clientId,
+        endpoints: connectedSession.endpoints.isEmpty
+            ? device.endpoints
+            : connectedSession.endpoints,
+        lastSuccessfulEndpoint: successfulEndpoint,
+        allowLanFallback:
+            device.allowLanFallback ||
+            successfulEndpoint.kind == EndpointKind.lan,
+      );
+      if (updated.authMode == HarborAuthMode.legacyBearer &&
+          connectedSession.serverId != null &&
+          connectedSession.clientId != null) {
+        updated = updated.copyWith(authMode: HarborAuthMode.hmac);
+        _client.setCredentials(updated.credentialsFor(successfulEndpoint));
+      }
       await _store.upsert(updated);
       _replaceDevice(updated);
       activeDevice = updated;
@@ -192,7 +326,12 @@ class HarborAppState extends ChangeNotifier {
 
   void _replaceDevice(PairedDevice device) {
     final devices = pairedDevices
-        .where((item) => item.id != device.id && item.baseUrl != device.baseUrl)
+        .where(
+          (item) =>
+              item.id != device.id &&
+              (device.serverId == null || item.serverId != device.serverId) &&
+              (device.serverId != null || item.baseUrl != device.baseUrl),
+        )
         .toList();
     devices.add(device);
     pairedDevices = List.unmodifiable(devices);

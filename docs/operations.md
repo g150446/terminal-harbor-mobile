@@ -12,8 +12,9 @@ depends on all of the following:
 
 - a compatible Terminal Harbor desktop build running `wezterm-gui`;
 - the desktop mobile bridge listening on TCP port `7780`;
-- the phone and desktop being able to reach each other on the same LAN;
-- a valid long-lived device token created from a one-time pairing URI.
+- the phone and desktop being able to reach each other over Tailscale or LAN;
+- mDNS/Bonjour being available when a saved LAN address has changed;
+- a valid HMAC pairing secret created from a one-time pairing URI.
 
 The app does not discover desktops automatically and makes no network requests
 at startup. It contacts a desktop only after the user selects a saved pairing.
@@ -24,13 +25,13 @@ repositories.
 ## Security and data handling
 
 - Pairing records are stored with `flutter_secure_storage` under
-  `harbor_paired_devices_v1`. Each record contains a bridge URL, bearer token,
-  local UUID, and optional computer and host names.
-- Treat pairing URIs, bearer tokens, secure-storage dumps, QR codes, and desktop
+  `harbor_paired_devices_v2`. Each record contains server/client IDs, typed
+  endpoints, and an HMAC secret.
+- Treat pairing URIs, HMAC secrets, legacy bearer tokens, secure-storage dumps, QR codes, and desktop
   `mobile-devices.json` contents as secrets. Never add them to issues, logs,
   screenshots, fixtures, or commits.
-- The current LAN protocol may use plain HTTP (`tls=0`), and Android explicitly
-  permits cleartext traffic. Use it only on a trusted network; do not expose
+- LAN HTTP signs requests and responses but does not encrypt their contents.
+  Prefer Tailscale HTTPS, use LAN only on a trusted network, and never expose
   port `7780` to the internet.
 - Removing a device in the app deletes only the phone's local record. There is
   currently no server-side revoke endpoint, so a suspected token compromise
@@ -74,7 +75,7 @@ cargo test -p wezterm-gui harbor_mobile::tests
 ```
 
 Before handing a build to a user, test the following on a physical phone and a
-desktop on the same LAN:
+desktop reachable over Tailscale or the same LAN:
 
 1. Start with two saved pairings and restart the app. Confirm that the paired
    device list appears without connecting to either desktop.
@@ -94,15 +95,30 @@ The application version is controlled by `version` in `pubspec.yaml` as
 `<versionName>+<versionCode>`. Increment both appropriately before distributing
 an update; Android upgrades require a higher `versionCode`.
 
-For internal Android validation:
+For internal Android validation, prefer an ABI-specific artifact. The universal
+debug APK is substantially larger and can appear to hang while being streamed
+over a remote ADB connection:
 
 ```sh
-flutter build apk --debug
 adb devices -l
-adb -s <device-ip>:5555 install -r build/app/outputs/flutter-apk/app-debug.apk
+flutter build apk --release --target-platform android-arm64 --split-per-abi
+adb -s <device-ip>:5555 install -r \
+  build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+adb -s <device-ip>:5555 shell dumpsys package \
+  ai.terminalharbor.terminal_harbor_mobile
 ```
 
-The helper `scripts/adb-wifi.sh` can enable, inspect, and disable Wi-Fi ADB.
+Use `adb shell getprop ro.product.cpu.abi` before selecting an ABI for a device
+other than the current arm64 test phone. `install -r` preserves application data
+when the package ID, signing key, and version rules are compatible. Do not
+uninstall or clear data as a routine deployment step because that deletes every
+saved pairing.
+
+The helper `scripts/adb-wifi.sh` can enable, inspect, and disable local Wi-Fi
+ADB. An ADB serial in the `100.64.0.0/10` range may instead be a Tailscale
+address; confirm with `adb shell ip -o -f inet addr show` (`tun0` is typically
+Tailscale). Tailscale ADB remains usable when the phone has no Wi-Fi interface,
+but transfer speed can be much lower than a local connection.
 
 Current debug builds warn that `mobile_scanner` still applies the Kotlin Gradle
 Plugin instead of Flutter's newer built-in Kotlin support. The build succeeds
@@ -118,6 +134,28 @@ Flutter's Kotlin migration before adopting an incompatible SDK.
 > repeatable CI, and store-specific release procedures are configured. iOS
 > distribution likewise requires an explicitly managed Apple signing and
 > provisioning process.
+
+The ABI-specific release command above is therefore for trusted internal
+deployment only. Before any external distribution, replace debug signing with a
+managed release key and verify upgrade behavior from the last distributed
+version.
+
+## Coordinated desktop deployment
+
+The bridge runs inside `wezterm-gui`; replacing the app bundle on disk does not
+replace an already-running process. After installing a compatible desktop
+release, fully quit and relaunch Terminal Harbor or use its supported GUI
+restart command. A macOS reboot is not required. Changes limited to the mobile
+bridge do not require discarding terminal sessions because the bridge is not in
+`wezterm-mux-server`, but a release that also changes mux behavior must follow
+the desktop repository's full-restart guidance.
+
+After restart, verify that the new GUI owns port `7780`, then connect from one
+existing HMAC pairing and one newly generated QR. A saved device tries
+Tailscale endpoints first, then its last successful LAN endpoint, bounded mDNS
+rediscovery for the matching `server_id`, and finally remaining saved LAN
+endpoints. Never accept a discovered endpoint solely by name or address: the
+signed `/v1/identity` response must match the saved `server_id`.
 
 ## Release checklist
 
@@ -151,6 +189,8 @@ sharing reports outside the trusted maintenance team.
 | Selection returns to the list | Confirm LAN reachability, desktop process health, port `7780`, and token validity. Retry before removing the pairing. |
 | `401` or session failure after a desktop reset | The desktop no longer recognizes the saved token. Remove the local entry and pair again. |
 | Pairing fails | Confirm the one-time URI has not expired or already been used, and generate a fresh QR code on the intended desktop. |
+| HMAC requests fail on every endpoint | Confirm phone and Mac clocks are within five minutes, then check that the saved `client_id` still exists in the desktop device store. Never copy a secret into logs. |
+| Mac moved to a new LAN address | Confirm Bonjour traffic is allowed and `_terminal-harbor._tcp` is advertised. Discovery is bounded and only results with the saved `server_id` are eligible; retry after the desktop bridge is healthy. |
 | Workspaces load but screen/instructions fail | Check the specific screen or instruction endpoint against the OpenAPI contract and verify the desktop and mobile builds were deployed in the required order. |
 | Removed phone still appears on desktop | Expected with the current local-only removal behavior. Perform desktop-side cleanup only as an explicit administrative action. |
 | Wi-Fi ADB cannot connect | Reconnect USB, unlock and authorize the phone, confirm the same Wi-Fi network, then run `scripts/adb-wifi.sh status` followed by `scripts/adb-wifi.sh on`. |

@@ -34,6 +34,33 @@ class PairedDeviceListScreen extends StatelessWidget {
     }
   }
 
+  Future<bool> _confirmLanFallback(
+    BuildContext context,
+    PairedDevice device,
+  ) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Connect over local network?'),
+          content: Text(
+            '${device.displayName} is unavailable through Tailscale. '
+            'The local-network connection uses plain HTTP, so nearby '
+            'devices may be able to read its contents.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Connect and remember'),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<HarborAppState>();
@@ -73,7 +100,11 @@ class PairedDeviceListScreen extends StatelessWidget {
                               color: Theme.of(context).colorScheme.error,
                             ),
                     ),
-                    onTap: () => state.connectToDevice(device),
+                    onTap: () => state.connectToDevice(
+                      device,
+                      confirmLanFallback: () =>
+                          _confirmLanFallback(context, device),
+                    ),
                     trailing: PopupMenuButton<String>(
                       tooltip: 'Device actions',
                       onSelected: (value) {
