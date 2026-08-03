@@ -49,6 +49,47 @@ void main() {
     await client.sendInstruction('workspace-1', 'continue');
   });
 
+  test('empty instruction still requests a real Enter submission', () async {
+    final client = HarborApiClient(
+      httpClient: MockClient((request) async {
+        expect(jsonDecode(request.body), {'text': '', 'submit': true});
+        return http.Response('{"ok":true}', 200);
+      }),
+    );
+    client.setCredentials(
+      const HarborCredentials(
+        baseUrl: 'http://192.168.1.10:7780',
+        deviceToken: 'token',
+      ),
+    );
+
+    await client.sendInstruction('workspace-1', '');
+  });
+
+  test('sends terminal arrow keys', () async {
+    final keys = <String>[];
+    final client = HarborApiClient(
+      httpClient: MockClient((request) async {
+        expect(request.url.path, '/v1/workspaces/workspace-1/key');
+        keys.add(
+          (jsonDecode(request.body) as Map<String, dynamic>)['key'] as String,
+        );
+        return http.Response('{"ok":true}', 200);
+      }),
+    );
+    client.setCredentials(
+      const HarborCredentials(
+        baseUrl: 'http://192.168.1.10:7780',
+        deviceToken: 'token',
+      ),
+    );
+
+    await client.sendKey('workspace-1', HarborTerminalKey.up);
+    await client.sendKey('workspace-1', HarborTerminalKey.down);
+
+    expect(keys, ['up', 'down']);
+  });
+
   test('creates a workspace for a Mac folder', () async {
     final client = HarborApiClient(
       httpClient: MockClient((request) async {

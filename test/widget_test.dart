@@ -144,6 +144,42 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('empty send and arrow controls forward terminal keys', (
+    tester,
+  ) async {
+    final client = _FakeWorkspaceClient();
+    final state = HarborAppState(client: client, store: _FakeCredentialStore())
+      ..workspaces = const [
+        HarborWorkspace(
+          id: 'workspace-1',
+          name: 'Project',
+          activity: WorkspaceActivity.idle,
+          selected: true,
+        ),
+      ];
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: const MaterialApp(
+          home: WorkspaceDetailScreen(workspaceId: 'workspace-1'),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Send Enter'));
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(find.byTooltip('Up key'));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.byTooltip('Down key'));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(client.sentInstructions, ['']);
+    expect(client.sentKeys, [HarborTerminalKey.up, HarborTerminalKey.down]);
+
+    await tester.pumpWidget(const SizedBox());
+  });
 }
 
 class _FakeCredentialStore extends CredentialStore {
@@ -156,6 +192,19 @@ class _FakeCredentialStore extends CredentialStore {
 }
 
 class _FakeWorkspaceClient extends HarborApiClient {
+  final List<String> sentInstructions = [];
+  final List<HarborTerminalKey> sentKeys = [];
+
+  @override
+  Future<List<HarborWorkspace>> listWorkspaces() async => const [
+    HarborWorkspace(
+      id: 'workspace-1',
+      name: 'Project',
+      activity: WorkspaceActivity.idle,
+      selected: true,
+    ),
+  ];
+
   @override
   Future<List<HarborTab>> listTabs(String workspaceId) async => const [
     HarborTab(id: 'tab-1', title: 'shell', selected: true, paneCount: 1),
@@ -165,4 +214,18 @@ class _FakeWorkspaceClient extends HarborApiClient {
   @override
   Future<WorkspaceScreen> fetchScreen(String id, {int lines = 60}) async =>
       const WorkspaceScreen(text: '', lines: 0, altScreen: false);
+
+  @override
+  Future<void> sendInstruction(
+    String id,
+    String text, {
+    bool submit = true,
+  }) async {
+    sentInstructions.add(text);
+  }
+
+  @override
+  Future<void> sendKey(String id, HarborTerminalKey key) async {
+    sentKeys.add(key);
+  }
 }

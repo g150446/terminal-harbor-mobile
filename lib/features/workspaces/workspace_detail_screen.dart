@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/api/client.dart';
 import '../../core/app_state.dart';
 import '../../core/models/harbor_tab.dart';
 import '../../core/models/screen.dart';
@@ -282,12 +283,28 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
 
   Future<void> _send(HarborAppState state, HarborWorkspace workspace) async {
     final text = _controller.text;
-    if (text.trim().isEmpty) return;
     try {
       await state.sendInstruction(workspace, text);
       _controller.clear();
       // Give the pane a moment to echo the command before refreshing.
       await Future<void>.delayed(const Duration(milliseconds: 300));
+      await _refreshScreen();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
+  Future<void> _sendKey(
+    HarborAppState state,
+    HarborWorkspace workspace,
+    HarborTerminalKey key,
+  ) async {
+    try {
+      await state.sendKey(workspace, key);
+      await Future<void>.delayed(const Duration(milliseconds: 150));
       await _refreshScreen();
     } catch (e) {
       if (!mounted) return;
@@ -451,7 +468,31 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
                           ),
                         ),
                         const SizedBox(width: 8),
+                        IconButton.filledTonal(
+                          tooltip: 'Up key',
+                          onPressed: state.busy
+                              ? null
+                              : () => _sendKey(
+                                  state,
+                                  workspace,
+                                  HarborTerminalKey.up,
+                                ),
+                          icon: const Icon(Icons.keyboard_arrow_up),
+                        ),
+                        IconButton.filledTonal(
+                          tooltip: 'Down key',
+                          onPressed: state.busy
+                              ? null
+                              : () => _sendKey(
+                                  state,
+                                  workspace,
+                                  HarborTerminalKey.down,
+                                ),
+                          icon: const Icon(Icons.keyboard_arrow_down),
+                        ),
+                        const SizedBox(width: 4),
                         IconButton.filled(
+                          tooltip: 'Send Enter',
                           onPressed: state.busy
                               ? null
                               : () => _send(state, workspace),

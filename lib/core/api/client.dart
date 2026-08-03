@@ -12,6 +12,8 @@ import '../models/workspace.dart';
 import '../pairing/pair_uri.dart';
 import '../storage/credentials.dart';
 
+enum HarborTerminalKey { up, down }
+
 class HarborApiException implements Exception {
   HarborApiException(this.message, {this.statusCode});
   final String message;
@@ -264,6 +266,15 @@ class HarborApiClient {
       body: utf8.encode(jsonEncode({'text': text, 'submit': submit})),
     );
     _throwUnlessOk(response, 'Failed to send instruction');
+  }
+
+  Future<void> sendKey(String id, HarborTerminalKey key) async {
+    final response = await _authorizedRequest(
+      'POST',
+      '/v1/workspaces/$id/key',
+      body: utf8.encode(jsonEncode({'key': key.name})),
+    );
+    _throwUnlessOk(response, 'Failed to send key');
   }
 
   Future<WorkspaceScreen> fetchScreen(String id, {int lines = 60}) async {

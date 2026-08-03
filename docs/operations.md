@@ -82,21 +82,24 @@ desktop reachable over Tailscale or the same LAN:
 2. Select each desktop and confirm its computer name, host name, and workspaces.
 3. Switch workspaces, view the mirrored screen, and send an instruction. Confirm
    that Enter is delivered and the resulting output appears.
-4. Stop one desktop bridge and select it. Confirm that the app returns to the
+4. With the instruction field empty, tap Send and confirm that the terminal
+   receives Enter. Tap the Up and Down controls and confirm that shell history
+   or the active interactive application moves in both directions.
+5. Stop one desktop bridge and select it. Confirm that the app returns to the
    device list, shows an error, and keeps the pairing for retry.
-5. Use **Switch device** and confirm that no pairing is deleted.
-6. Remove one device and confirm that the other pairing remains usable.
-7. Pair the same bridge URL again and confirm that it updates the existing entry
+6. Use **Switch device** and confirm that no pairing is deleted.
+7. Remove one device and confirm that the other pairing remains usable.
+8. Pair the same bridge URL again and confirm that it updates the existing entry
    rather than creating a duplicate.
-8. From the workspace list, create one workspace with the prefilled current
+9. From the workspace list, create one workspace with the prefilled current
    desktop directory and another with an explicit existing absolute path. Confirm
    that Terminal Harbor activates each workspace and the mobile list refreshes.
-9. Open and cancel the **New workspace** dialog. Confirm that the dialog closes
+10. Open and cancel the **New workspace** dialog. Confirm that the dialog closes
    without a Flutter red error screen. Submit a relative or missing path and
    confirm that the app shows a recoverable error without leaving the list.
-10. In one disposable workspace, create a second tab, switch between both tabs,
+11. In one disposable workspace, create a second tab, switch between both tabs,
     close the non-final tab, and confirm the final-tab close control is disabled.
-11. Close the disposable workspace from Android. Confirm the warning mentions
+12. Close the disposable workspace from Android. Confirm the warning mentions
     all tabs and processes, the workspace disappears, and another workspace is
     activated when available.
 
@@ -247,10 +250,12 @@ sharing reports outside the trusted maintenance team.
 | Workspace creation returns `400` | Use an existing absolute path on the Mac. Blank input uses the selected workspace root or Mac home directory. |
 | Full-screen red error after closing the create dialog | Confirm the mobile build includes the controller-free dialog and run the widget regression test. Restarting the app is safe; paired credentials remain stored. |
 | New-tab action returns `404` | Restart a desktop GUI that exposes API version 1.1.0 or newer before updating the mobile app. |
+| Up/Down action returns `404` | The running desktop predates the key endpoint. Deploy and session-preserving restart API version 1.2.0 or newer, then retry without re-pairing. |
+| Key action returns `400` | Only `up` and `down` are accepted. Check the mobile/API revision pair and the request body before changing credentials. |
 | Closing a tab returns `409` | Expected for the final tab. Cancel and use **Close workspace** only if terminating the whole workspace is intended. |
 | Workspace closes but refresh disconnects | Closing the final desktop workspace may remove the final GUI window. The confirmed local removal remains visible; relaunch Terminal Harbor if the bridge exited. |
 | Removed phone still appears on desktop | Expected with the current local-only removal behavior. Perform desktop-side cleanup only as an explicit administrative action. |
-| Wi-Fi ADB cannot connect | Reconnect USB, unlock and authorize the phone, confirm the same Wi-Fi network, then run `scripts/adb-wifi.sh status` followed by `scripts/adb-wifi.sh on`. |
+| Tailscale ADB cannot connect | Confirm Tailscale and wireless debugging are enabled on the phone, then run `adb connect <tailscale-ip>:5555` and `adb devices -l`. Re-authorize once over USB if Android revoked the debugging trust. |
 
 ## Rollback and recovery
 

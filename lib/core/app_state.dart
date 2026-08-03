@@ -395,13 +395,27 @@ class HarborAppState extends ChangeNotifier {
 
   Future<void> sendInstruction(HarborWorkspace workspace, String text) async {
     final trimmed = text.trim();
-    if (trimmed.isEmpty) return;
     busy = true;
     error = null;
     notifyListeners();
     try {
       await _client.sendInstruction(workspace.id, trimmed);
       await refreshWorkspaces();
+    } catch (e) {
+      error = e.toString();
+      rethrow;
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> sendKey(HarborWorkspace workspace, HarborTerminalKey key) async {
+    busy = true;
+    error = null;
+    notifyListeners();
+    try {
+      await _client.sendKey(workspace.id, key);
     } catch (e) {
       error = e.toString();
       rethrow;

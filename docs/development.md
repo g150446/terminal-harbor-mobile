@@ -56,6 +56,9 @@ install the mobile APK when changing the shared API contract.
   bottom only when the user is within 120px of the bottom.
 - After sending an instruction, refresh once more after a 300ms delay so the
   echoed command appears immediately.
+- An empty instruction is intentional: it sends no pasted text but keeps
+  `submit: true`, producing a real Enter key event. Up and Down controls use
+  `POST /v1/workspaces/{id}/key`; do not emulate them with escape-sequence text.
 
 ### Enter-to-send and Japanese IME
 

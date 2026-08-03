@@ -95,6 +95,24 @@ void main() {
     expect(client.closedTabId, 'tab-2');
     expect(state.workspaces, isEmpty);
   });
+
+  test('empty instructions send Enter and arrow keys are forwarded', () async {
+    final client = _FakeClient();
+    final state = HarborAppState(client: client, store: _FakeStore([device]));
+    const workspace = HarborWorkspace(
+      id: 'workspace-1',
+      name: 'Project',
+      activity: WorkspaceActivity.idle,
+      selected: true,
+    );
+
+    await state.sendInstruction(workspace, '');
+    await state.sendKey(workspace, HarborTerminalKey.up);
+    await state.sendKey(workspace, HarborTerminalKey.down);
+
+    expect(client.sentInstructions, ['']);
+    expect(client.sentKeys, [HarborTerminalKey.up, HarborTerminalKey.down]);
+  });
 }
 
 class _FakeStore extends CredentialStore {
@@ -129,6 +147,8 @@ class _FakeClient extends HarborApiClient {
   bool workspaceClosed = false;
   bool tabCreated = false;
   String? closedTabId;
+  final List<String> sentInstructions = [];
+  final List<HarborTerminalKey> sentKeys = [];
 
   @override
   Future<HarborCredentials> pair(
@@ -201,5 +221,19 @@ class _FakeClient extends HarborApiClient {
   @override
   Future<void> closeWorkspace(String workspaceId) async {
     workspaceClosed = true;
+  }
+
+  @override
+  Future<void> sendInstruction(
+    String id,
+    String text, {
+    bool submit = true,
+  }) async {
+    sentInstructions.add(text);
+  }
+
+  @override
+  Future<void> sendKey(String id, HarborTerminalKey key) async {
+    sentKeys.add(key);
   }
 }

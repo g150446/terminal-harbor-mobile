@@ -242,6 +242,31 @@ paths:
           description: Sent
         "404":
           description: Unknown workspace
+  /v1/workspaces/{id}/key:
+    post:
+      summary: Send a terminal navigation key to the workspace active pane
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key]
+              properties:
+                key:
+                  type: string
+                  enum: [up, down]
+      responses:
+        "200":
+          description: Key sent
+        "400":
+          description: Unsupported key
+        "404":
+          description: Unknown workspace
   /v1/workspaces/{id}/screen:
     get:
       summary: Last N lines of the workspace active pane as plain text
