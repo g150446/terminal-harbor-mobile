@@ -281,10 +281,15 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
     });
   }
 
-  Future<void> _send(HarborAppState state, HarborWorkspace workspace) async {
+  Future<void> _send(
+    HarborAppState state,
+    HarborWorkspace workspace, {
+    required bool submit,
+  }) async {
     final text = _controller.text;
+    if (text.trim().isEmpty && !submit) return;
     try {
-      await state.sendInstruction(workspace, text);
+      await state.sendInstruction(workspace, text, submit: submit);
       _controller.clear();
       // Give the pane a moment to echo the command before refreshing.
       await Future<void>.delayed(const Duration(milliseconds: 300));
@@ -433,70 +438,89 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
                   top: false,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Expanded(
-                          child: Focus(
-                            onKeyEvent: (node, event) {
-                              if (event is! KeyDownEvent ||
-                                  (event.logicalKey !=
-                                          LogicalKeyboardKey.enter &&
-                                      event.logicalKey !=
-                                          LogicalKeyboardKey.numpadEnter)) {
-                                return KeyEventResult.ignored;
-                              }
-                              // While the IME is composing (e.g. Japanese
-                              // conversion), let Enter confirm the composition
-                              // instead of sending.
-                              final composing = _controller.value.composing;
-                              if (composing.isValid && !composing.isCollapsed) {
-                                return KeyEventResult.ignored;
-                              }
-                              _send(state, workspace);
-                              return KeyEventResult.handled;
-                            },
-                            child: TextField(
-                              controller: _controller,
-                              textInputAction: TextInputAction.done,
-                              onSubmitted: (_) => _send(state, workspace),
-                              decoration: const InputDecoration(
-                                hintText: 'Type instruction…',
-                                border: OutlineInputBorder(),
-                                isDense: true,
-                              ),
+                        Focus(
+                          onKeyEvent: (node, event) {
+                            if (event is! KeyDownEvent ||
+                                (event.logicalKey != LogicalKeyboardKey.enter &&
+                                    event.logicalKey !=
+                                        LogicalKeyboardKey.numpadEnter)) {
+                              return KeyEventResult.ignored;
+                            }
+                            // While the IME is composing (e.g. Japanese
+                            // conversion), let Enter confirm the composition
+                            // instead of sending.
+                            final composing = _controller.value.composing;
+                            if (composing.isValid && !composing.isCollapsed) {
+                              return KeyEventResult.ignored;
+                            }
+                            _send(state, workspace, submit: true);
+                            return KeyEventResult.handled;
+                          },
+                          child: TextField(
+                            controller: _controller,
+                            textInputAction: TextInputAction.done,
+                            onSubmitted: (_) =>
+                                _send(state, workspace, submit: true),
+                            decoration: const InputDecoration(
+                              hintText: 'Type instruction…',
+                              border: OutlineInputBorder(),
+                              isDense: true,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        IconButton.filledTonal(
-                          tooltip: 'Up key',
-                          onPressed: state.busy
-                              ? null
-                              : () => _sendKey(
-                                  state,
-                                  workspace,
-                                  HarborTerminalKey.up,
-                                ),
-                          icon: const Icon(Icons.keyboard_arrow_up),
-                        ),
-                        IconButton.filledTonal(
-                          tooltip: 'Down key',
-                          onPressed: state.busy
-                              ? null
-                              : () => _sendKey(
-                                  state,
-                                  workspace,
-                                  HarborTerminalKey.down,
-                                ),
-                          icon: const Icon(Icons.keyboard_arrow_down),
-                        ),
-                        const SizedBox(width: 4),
-                        IconButton.filled(
-                          tooltip: 'Send Enter',
-                          onPressed: state.busy
-                              ? null
-                              : () => _send(state, workspace),
-                          icon: const Icon(Icons.send),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            IconButton.filledTonal(
+                              key: const ValueKey('up-key'),
+                              onPressed: state.busy
+                                  ? null
+                                  : () => _sendKey(
+                                      state,
+                                      workspace,
+                                      HarborTerminalKey.up,
+                                    ),
+                              icon: const Icon(Icons.keyboard_arrow_up),
+                            ),
+                            IconButton.filledTonal(
+                              key: const ValueKey('down-key'),
+                              onPressed: state.busy
+                                  ? null
+                                  : () => _sendKey(
+                                      state,
+                                      workspace,
+                                      HarborTerminalKey.down,
+                                    ),
+                              icon: const Icon(Icons.keyboard_arrow_down),
+                            ),
+                            const Spacer(),
+                            ValueListenableBuilder<TextEditingValue>(
+                              valueListenable: _controller,
+                              builder: (context, value, _) => IconButton(
+                                key: const ValueKey('send-without-enter'),
+                                onPressed:
+                                    state.busy || value.text.trim().isEmpty
+                                    ? null
+                                    : () => _send(
+                                        state,
+                                        workspace,
+                                        submit: false,
+                                      ),
+                                icon: const Icon(Icons.send_outlined),
+                              ),
+                            ),
+                            IconButton.filled(
+                              key: const ValueKey('send-with-enter'),
+                              onPressed: state.busy
+                                  ? null
+                                  : () => _send(state, workspace, submit: true),
+                              icon: const Icon(Icons.keyboard_return),
+                            ),
+                          ],
                         ),
                       ],
                     ),

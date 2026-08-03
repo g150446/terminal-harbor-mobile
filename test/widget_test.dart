@@ -168,15 +168,54 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.byTooltip('Send Enter'));
+    await tester.tap(find.byKey(const ValueKey('send-with-enter')));
     await tester.pump(const Duration(milliseconds: 350));
-    await tester.tap(find.byTooltip('Up key'));
+    await tester.tap(find.byKey(const ValueKey('up-key')));
     await tester.pump(const Duration(milliseconds: 200));
-    await tester.tap(find.byTooltip('Down key'));
+    await tester.tap(find.byKey(const ValueKey('down-key')));
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(client.sentInstructions, ['']);
     expect(client.sentKeys, [HarborTerminalKey.up, HarborTerminalKey.down]);
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('outlined send icon sends text without Enter', (tester) async {
+    final client = _FakeWorkspaceClient();
+    final state = HarborAppState(client: client, store: _FakeCredentialStore())
+      ..workspaces = const [
+        HarborWorkspace(
+          id: 'workspace-1',
+          name: 'Project',
+          activity: WorkspaceActivity.idle,
+          selected: true,
+        ),
+      ];
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: const MaterialApp(
+          home: WorkspaceDetailScreen(workspaceId: 'workspace-1'),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final button = find.byKey(const ValueKey('send-without-enter'));
+    expect(
+      tester.getBottomLeft(find.byType(TextField)).dy,
+      lessThanOrEqualTo(tester.getTopLeft(button).dy),
+    );
+    expect(tester.widget<IconButton>(button).onPressed, isNull);
+    await tester.enterText(find.byType(TextField), 'draft');
+    await tester.pump();
+    expect(tester.widget<IconButton>(button).onPressed, isNotNull);
+    await tester.tap(button);
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(client.sentInstructions, ['draft']);
+    expect(client.sentInstructionSubmits, [false]);
 
     await tester.pumpWidget(const SizedBox());
   });
@@ -193,6 +232,7 @@ class _FakeCredentialStore extends CredentialStore {
 
 class _FakeWorkspaceClient extends HarborApiClient {
   final List<String> sentInstructions = [];
+  final List<bool> sentInstructionSubmits = [];
   final List<HarborTerminalKey> sentKeys = [];
 
   @override
@@ -222,6 +262,7 @@ class _FakeWorkspaceClient extends HarborApiClient {
     bool submit = true,
   }) async {
     sentInstructions.add(text);
+    sentInstructionSubmits.add(submit);
   }
 
   @override

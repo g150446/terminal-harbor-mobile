@@ -82,26 +82,47 @@ desktop reachable over Tailscale or the same LAN:
 2. Select each desktop and confirm its computer name, host name, and workspaces.
 3. Switch workspaces, view the mirrored screen, and send an instruction. Confirm
    that Enter is delivered and the resulting output appears.
-4. With the instruction field empty, tap Send and confirm that the terminal
-   receives Enter. Tap the Up and Down controls and confirm that shell history
-   or the active interactive application moves in both directions.
-5. Stop one desktop bridge and select it. Confirm that the app returns to the
+4. With the instruction field empty, tap the return icon and confirm that the
+   terminal receives Enter. Tap the Up and Down controls and confirm that shell
+   history or the active interactive application moves in both directions.
+5. Enter a harmless partial command and tap the outlined send icon. Confirm the
+   text appears at the terminal cursor without executing. Confirm this icon is
+   disabled when the Android input field is empty.
+6. Stop one desktop bridge and select it. Confirm that the app returns to the
    device list, shows an error, and keeps the pairing for retry.
-6. Use **Switch device** and confirm that no pairing is deleted.
-7. Remove one device and confirm that the other pairing remains usable.
-8. Pair the same bridge URL again and confirm that it updates the existing entry
+7. Use **Switch device** and confirm that no pairing is deleted.
+8. Remove one device and confirm that the other pairing remains usable.
+9. Pair the same bridge URL again and confirm that it updates the existing entry
    rather than creating a duplicate.
-9. From the workspace list, create one workspace with the prefilled current
+10. From the workspace list, create one workspace with the prefilled current
    desktop directory and another with an explicit existing absolute path. Confirm
    that Terminal Harbor activates each workspace and the mobile list refreshes.
-10. Open and cancel the **New workspace** dialog. Confirm that the dialog closes
+11. Open and cancel the **New workspace** dialog. Confirm that the dialog closes
    without a Flutter red error screen. Submit a relative or missing path and
    confirm that the app shows a recoverable error without leaving the list.
-11. In one disposable workspace, create a second tab, switch between both tabs,
+12. In one disposable workspace, create a second tab, switch between both tabs,
     close the non-final tab, and confirm the final-tab close control is disabled.
-12. Close the disposable workspace from Android. Confirm the warning mentions
+13. Close the disposable workspace from Android. Confirm the warning mentions
     all tabs and processes, the workspace disappears, and another workspace is
     activated when available.
+
+## Remote terminal input controls
+
+The instruction field occupies a full-width row. A separate action row below it
+contains only symbols; do not move these controls back beside the field because
+that makes text editing impractical on narrow phones.
+
+| Symbol | Request and behavior |
+|---|---|
+| `↑` | `POST /v1/workspaces/{id}/key` with `{"key":"up"}` |
+| `↓` | `POST /v1/workspaces/{id}/key` with `{"key":"down"}` |
+| `➤` | Instruction request with `submit:false`; sends text without Enter and is disabled for blank input |
+| `↵` | Instruction request with `submit:true`; sends text followed by Enter, or Enter alone for blank input |
+
+The symbol buttons intentionally have no long-press tooltip. Keep widget tests
+for vertical field/action-row ordering, blank-input enablement, and both submit
+values when changing this area. Up and Down require desktop API version 1.2.0 or
+newer; the two instruction modes use the existing instruction endpoint.
 
 ## Remote workspace creation
 

@@ -59,6 +59,13 @@ install the mobile APK when changing the shared API contract.
 - An empty instruction is intentional: it sends no pasted text but keeps
   `submit: true`, producing a real Enter key event. Up and Down controls use
   `POST /v1/workspaces/{id}/key`; do not emulate them with escape-sequence text.
+- The outlined send icon uses the existing instruction endpoint with
+  `submit: false`; it is disabled for empty input. The return icon uses
+  `submit: true` and remains enabled for empty input. These controls intentionally
+  use symbols without long-press tooltips.
+- Keep the text field on its own full-width row. The navigation and send icons
+  belong on the action row below it so adding controls never squeezes the input
+  area on narrow phones.
 
 ### Enter-to-send and Japanese IME
 

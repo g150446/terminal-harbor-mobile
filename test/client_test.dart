@@ -66,6 +66,23 @@ void main() {
     await client.sendInstruction('workspace-1', '');
   });
 
+  test('instruction can be sent without Enter', () async {
+    final client = HarborApiClient(
+      httpClient: MockClient((request) async {
+        expect(jsonDecode(request.body), {'text': 'draft', 'submit': false});
+        return http.Response('{"ok":true}', 200);
+      }),
+    );
+    client.setCredentials(
+      const HarborCredentials(
+        baseUrl: 'http://192.168.1.10:7780',
+        deviceToken: 'token',
+      ),
+    );
+
+    await client.sendInstruction('workspace-1', 'draft', submit: false);
+  });
+
   test('sends terminal arrow keys', () async {
     final keys = <String>[];
     final client = HarborApiClient(

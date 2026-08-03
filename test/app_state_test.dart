@@ -107,10 +107,12 @@ void main() {
     );
 
     await state.sendInstruction(workspace, '');
+    await state.sendInstruction(workspace, 'draft', submit: false);
     await state.sendKey(workspace, HarborTerminalKey.up);
     await state.sendKey(workspace, HarborTerminalKey.down);
 
-    expect(client.sentInstructions, ['']);
+    expect(client.sentInstructions, ['', 'draft']);
+    expect(client.sentInstructionSubmits, [true, false]);
     expect(client.sentKeys, [HarborTerminalKey.up, HarborTerminalKey.down]);
   });
 }
@@ -148,6 +150,7 @@ class _FakeClient extends HarborApiClient {
   bool tabCreated = false;
   String? closedTabId;
   final List<String> sentInstructions = [];
+  final List<bool> sentInstructionSubmits = [];
   final List<HarborTerminalKey> sentKeys = [];
 
   @override
@@ -230,6 +233,7 @@ class _FakeClient extends HarborApiClient {
     bool submit = true,
   }) async {
     sentInstructions.add(text);
+    sentInstructionSubmits.add(submit);
   }
 
   @override
