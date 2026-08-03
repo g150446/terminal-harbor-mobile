@@ -80,29 +80,33 @@ desktop reachable over Tailscale or the same LAN:
 1. Start with two saved pairings and restart the app. Confirm that the paired
    device list appears without connecting to either desktop.
 2. Select each desktop and confirm its computer name, host name, and workspaces.
-3. Switch workspaces, view the mirrored screen, and send an instruction. Confirm
+3. Press Volume Up and Volume Down while the app is foregrounded. Confirm all
+   app text grows and shrinks without changing media volume, then restart the
+   app and confirm the chosen size persists. Confirm scaling stops at 80% and
+   160% without layout exceptions.
+4. Switch workspaces, view the mirrored screen, and send an instruction. Confirm
    that Enter is delivered and the resulting output appears.
-4. With the instruction field empty, tap the return icon and confirm that the
+5. With the instruction field empty, tap the return icon and confirm that the
    terminal receives Enter. Tap the Up and Down controls and confirm that shell
    history or the active interactive application moves in both directions.
-5. Enter a harmless partial command and tap the outlined send icon. Confirm the
+6. Enter a harmless partial command and tap the outlined send icon. Confirm the
    text appears at the terminal cursor without executing. Confirm this icon is
    disabled when the Android input field is empty.
-6. Stop one desktop bridge and select it. Confirm that the app returns to the
+7. Stop one desktop bridge and select it. Confirm that the app returns to the
    device list, shows an error, and keeps the pairing for retry.
-7. Use **Switch device** and confirm that no pairing is deleted.
-8. Remove one device and confirm that the other pairing remains usable.
-9. Pair the same bridge URL again and confirm that it updates the existing entry
+8. Use **Switch device** and confirm that no pairing is deleted.
+9. Remove one device and confirm that the other pairing remains usable.
+10. Pair the same bridge URL again and confirm that it updates the existing entry
    rather than creating a duplicate.
-10. From the workspace list, create one workspace with the prefilled current
+11. From the workspace list, create one workspace with the prefilled current
    desktop directory and another with an explicit existing absolute path. Confirm
    that Terminal Harbor activates each workspace and the mobile list refreshes.
-11. Open and cancel the **New workspace** dialog. Confirm that the dialog closes
+12. Open and cancel the **New workspace** dialog. Confirm that the dialog closes
    without a Flutter red error screen. Submit a relative or missing path and
    confirm that the app shows a recoverable error without leaving the list.
-12. In one disposable workspace, create a second tab, switch between both tabs,
+13. In one disposable workspace, create a second tab, switch between both tabs,
     close the non-final tab, and confirm the final-tab close control is disabled.
-13. Close the disposable workspace from Android. Confirm the warning mentions
+14. Close the disposable workspace from Android. Confirm the warning mentions
     all tabs and processes, the workspace disappears, and another workspace is
     activated when available.
 
@@ -123,6 +127,21 @@ The symbol buttons intentionally have no long-press tooltip. Keep widget tests
 for vertical field/action-row ordering, blank-input enablement, and both submit
 values when changing this area. Up and Down require desktop API version 1.2.0 or
 newer; the two instruction modes use the existing instruction endpoint.
+
+## Android volume-key text scaling
+
+While Terminal Harbor is foregrounded, Volume Up and Volume Down adjust an
+app-specific text multiplier by 10 percentage points. The supported range is
+80% through 160%. The multiplier applies to all Flutter text on top of the
+phone's accessibility text scale; it does not replace the Android setting.
+Both key actions are consumed and must not change media volume.
+
+Android persists the multiplier in the private `terminal_harbor_display`
+preferences under `text_scale`; reinstalling with `adb install -r` preserves it.
+To restore exactly 100% without inspecting private storage, press Volume Down
+at least eight times to reach the 80% floor, then press Volume Up twice. Do not
+clear app data just to reset text size: that also deletes locally stored pairing
+credentials and requires pairing every desktop again.
 
 ## Remote workspace creation
 
@@ -275,6 +294,9 @@ sharing reports outside the trusted maintenance team.
 | Key action returns `400` | Only `up` and `down` are accepted. Check the mobile/API revision pair and the request body before changing credentials. |
 | Closing a tab returns `409` | Expected for the final tab. Cancel and use **Close workspace** only if terminating the whole workspace is intended. |
 | Workspace closes but refresh disconnects | Closing the final desktop workspace may remove the final GUI window. The confirmed local removal remains visible; relaunch Terminal Harbor if the bridge exited. |
+| Volume keys change media volume instead of app text | Confirm Terminal Harbor is foregrounded and the installed Android build contains the `ai.terminalharbor/text_scale` channel. Restart the app before reinstalling; pairing does not need to be removed. |
+| Text is too large or small to operate the UI | Press Volume Down at least eight times, then Volume Up twice to restore 100%. Avoid clearing app data because it removes pairings. |
+| Text size resets after deployment | Confirm the APK was installed with `pm install -r` or `adb install -r`. Uninstalling or clearing app data removes the private preference. |
 | Removed phone still appears on desktop | Expected with the current local-only removal behavior. Perform desktop-side cleanup only as an explicit administrative action. |
 | Tailscale ADB cannot connect | Confirm Tailscale and wireless debugging are enabled on the phone, then run `adb connect <tailscale-ip>:5555` and `adb devices -l`. Re-authorize once over USB if Android revoked the debugging trust. |
 

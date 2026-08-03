@@ -47,6 +47,16 @@ install the mobile APK when changing the shared API contract.
 
 ## Implementation notes
 
+### Android volume-key text scaling
+
+`MainActivity` consumes Volume Up and Volume Down while the app is in the
+foreground, changes an app-specific multiplier in 0.1 steps from 0.8 through
+1.6, and persists it in Android `SharedPreferences`. It publishes changes over
+the `ai.terminalharbor/text_scale` method channel. Flutter multiplies the
+existing `MediaQuery.textScaler`, preserving the user's Android accessibility
+scale rather than replacing it. Both key-down and key-up events are consumed so
+the same press does not alter media volume. Other hardware keys pass through.
+
 ### Screen mirror (`workspace_detail_screen.dart`)
 
 - `Timer.periodic(1s)` polls `GET /v1/workspaces/{id}/screen?lines=60` via

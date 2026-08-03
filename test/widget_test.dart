@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:terminal_harbor_mobile/app.dart';
@@ -12,6 +13,42 @@ import 'package:terminal_harbor_mobile/features/workspaces/workspace_detail_scre
 import 'package:terminal_harbor_mobile/features/workspaces/workspace_list_screen.dart';
 
 void main() {
+  const textScaleChannel = MethodChannel('ai.terminalharbor/text_scale');
+
+  testWidgets('native volume-key updates scale all app text', (tester) async {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(textScaleChannel, (call) async {
+      if (call.method == 'getTextScale') return 1.0;
+      return null;
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(textScaleChannel, null);
+    });
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => HarborAppState(store: _FakeCredentialStore()),
+        child: const TerminalHarborApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final label = find.text('No paired devices');
+    expect(MediaQuery.textScalerOf(tester.element(label)).scale(10), 10);
+
+    await messenger.handlePlatformMessage(
+      textScaleChannel.name,
+      const StandardMethodCodec().encodeMethodCall(
+        MethodCall('textScaleChanged', 1.3),
+      ),
+      (_) {},
+    );
+    await tester.pump();
+
+    expect(MediaQuery.textScalerOf(tester.element(label)).scale(10), 13);
+  });
+
   testWidgets('opens on the paired device list without searching', (
     tester,
   ) async {
