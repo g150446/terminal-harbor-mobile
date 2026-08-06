@@ -62,4 +62,20 @@ available and the legacy URL otherwise.
 | `lib/core/storage/credentials.dart` | Endpoint/device models and secure-storage migration |
 | `lib/core/app_state.dart` | Route ordering, identity checks, fallback consent, and active session |
 
+## Contextual speech input
+
+Workspace speech input is separate from application-management automation. The
+Android performs consecutive one-shot requests while the microphone session is
+active and returns text to the existing instruction field; recognition never
+submits the instruction. Only the Stop button ends the visible session. Before
+listening, the client requests `/v1/workspaces/{id}/speech/hints`. The desktop
+derives at most 96 terms from workspace and agent names, directory entry names,
+and the active pane's last 160 rendered lines. Hidden/generated directories,
+secret-shaped values, full conversations, and file contents are not returned.
+Android 13 and newer pass these terms through `EXTRA_BIASING_STRINGS`; older
+recognizers continue without contextual bias.
+
+Language behavior, privacy boundaries, and component ownership are maintained
+in [`speech-input.md`](speech-input.md).
+
 The API contract is in [`../openapi/harbor-mobile.yaml`](../openapi/harbor-mobile.yaml).

@@ -9,11 +9,17 @@ import '../../core/app_state.dart';
 import '../../core/models/harbor_tab.dart';
 import '../../core/models/screen.dart';
 import '../../core/models/workspace.dart';
+import '../../core/speech/harbor_speech_recognizer.dart';
 
 class WorkspaceDetailScreen extends StatefulWidget {
-  const WorkspaceDetailScreen({super.key, required this.workspaceId});
+  const WorkspaceDetailScreen({
+    super.key,
+    required this.workspaceId,
+    this.speechRecognizer = const HarborSpeechRecognizer(),
+  });
 
   final String workspaceId;
+  final HarborSpeechRecognizer speechRecognizer;
 
   @override
   State<WorkspaceDetailScreen> createState() => _WorkspaceDetailScreenState();
@@ -29,6 +35,9 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
   String? _screenError;
   List<HarborTab> _tabs = const [];
   bool _closingWorkspace = false;
+  bool _speechActive = false;
+  bool _speechRecognizerStarted = false;
+  bool _speechStopRequested = false;
 
   @override
   void initState() {
@@ -319,6 +328,105 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
     }
   }
 
+  Future<void> _toggleSpeech(HarborAppState state) async {
+    if (_speechActive) {
+      if (_speechStopRequested) return;
+      setState(() => _speechStopRequested = true);
+      if (_speechRecognizerStarted) {
+        try {
+          await widget.speechRecognizer.stopListening();
+        } on PlatformException {
+          // The recognizer may already have ended between the tap and call.
+        }
+      }
+      return;
+    }
+
+    setState(() {
+      _speechActive = true;
+      _speechRecognizerStarted = false;
+      _speechStopRequested = false;
+    });
+    try {
+      List<String> hints;
+      try {
+        hints = await state.fetchSpeechHints(widget.workspaceId);
+      } catch (_) {
+        // Speech remains useful with an older bridge or a temporarily
+        // unavailable context endpoint; only contextual biasing is omitted.
+        hints = const [];
+      }
+      if (!mounted || !_speechActive || _speechStopRequested) return;
+      // Speech should follow the device language, not the app UI locale.
+      // WidgetsApp defaults to en-US when no localization configuration is
+      // supplied, even on a Japanese device.
+      final locale = WidgetsBinding.instance.platformDispatcher.locale;
+      while (mounted && _speechActive && !_speechStopRequested) {
+        _speechRecognizerStarted = true;
+        try {
+          final result = await widget.speechRecognizer.startListening(
+            hints: hints,
+            languageTag: locale.toLanguageTag(),
+          );
+          _speechRecognizerStarted = false;
+          if (!mounted) return;
+          final transcript = result.transcript.trim();
+          if (transcript.isNotEmpty) {
+            _insertSpeechTranscript(transcript);
+          }
+        } on PlatformException catch (error) {
+          _speechRecognizerStarted = false;
+          if (!mounted || _speechStopRequested) return;
+          if (_isRecoverableSpeechBoundary(error.code)) {
+            await Future<void>.delayed(const Duration(milliseconds: 250));
+            continue;
+          }
+          rethrow;
+        }
+        if (_speechStopRequested) break;
+        // Android SpeechRecognizer ends each request after an utterance. Start
+        // another request so the visible session continues until Stop is tapped.
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+      }
+    } on PlatformException catch (error) {
+      if (!mounted || _speechStopRequested) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message ?? 'Speech recognition failed')),
+      );
+    } catch (error) {
+      if (!mounted || _speechStopRequested) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _speechActive = false;
+          _speechRecognizerStarted = false;
+          _speechStopRequested = false;
+        });
+      }
+    }
+  }
+
+  bool _isRecoverableSpeechBoundary(String code) {
+    return code == 'speech_error_6' || code == 'speech_error_7';
+  }
+
+  void _insertSpeechTranscript(String transcript) {
+    final value = _controller.value;
+    final selection = value.selection.isValid
+        ? value.selection
+        : TextSelection.collapsed(offset: value.text.length);
+    final start = selection.start.clamp(0, value.text.length).toInt();
+    final end = selection.end.clamp(0, value.text.length).toInt();
+    final text = value.text.replaceRange(start, end, transcript);
+    _controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: start + transcript.length),
+    );
+  }
+
   Widget _buildTerminalView() {
     final text = _screen?.text;
     final Widget child;
@@ -462,6 +570,8 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
                           },
                           child: TextField(
                             controller: _controller,
+                            minLines: 2,
+                            maxLines: 2,
                             textInputAction: TextInputAction.done,
                             onSubmitted: (_) =>
                                 _send(state, workspace, submit: true),
@@ -496,6 +606,31 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
                                       HarborTerminalKey.down,
                                     ),
                               icon: const Icon(Icons.keyboard_arrow_down),
+                            ),
+                            const SizedBox(width: 4),
+                            IconButton.filled(
+                              key: const ValueKey('speech-input'),
+                              tooltip: _speechStopRequested
+                                  ? 'Finishing speech input'
+                                  : _speechActive
+                                  ? 'Stop listening'
+                                  : 'Speak instruction',
+                              onPressed: state.busy || _speechStopRequested
+                                  ? null
+                                  : () => _toggleSpeech(state),
+                              style: _speechActive
+                                  ? IconButton.styleFrom(
+                                      backgroundColor: Colors.redAccent,
+                                      foregroundColor: Colors.white,
+                                    )
+                                  : null,
+                              icon: Icon(
+                                _speechStopRequested
+                                    ? Icons.hourglass_top
+                                    : _speechActive
+                                    ? Icons.stop
+                                    : Icons.mic_none,
+                              ),
                             ),
                             const Spacer(),
                             ValueListenableBuilder<TextEditingValue>(

@@ -277,6 +277,19 @@ class HarborApiClient {
     _throwUnlessOk(response, 'Failed to send key');
   }
 
+  Future<List<String>> fetchSpeechHints(String id) async {
+    final response = await _authorizedRequest(
+      'GET',
+      '/v1/workspaces/$id/speech/hints',
+    );
+    _throwUnlessOk(response, 'Failed to load speech hints');
+    final hints = _jsonMap(response)['hints'] as List<dynamic>? ?? const [];
+    return hints
+        .whereType<String>()
+        .where((hint) => hint.trim().isNotEmpty)
+        .toList(growable: false);
+  }
+
   Future<WorkspaceScreen> fetchScreen(String id, {int lines = 60}) async {
     final response = await _authorizedRequest(
       'GET',

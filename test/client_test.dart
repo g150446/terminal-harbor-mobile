@@ -107,6 +107,30 @@ void main() {
     expect(keys, ['up', 'down']);
   });
 
+  test('loads contextual speech recognition hints', () async {
+    final client = HarborApiClient(
+      httpClient: MockClient((request) async {
+        expect(request.method, 'GET');
+        expect(request.url.path, '/v1/workspaces/workspace-1/speech/hints');
+        return http.Response(
+          '{"hints":["Codex","client_test.dart",""],'
+          '"source":"workspace_context_v1"}',
+          200,
+        );
+      }),
+    );
+    client.setCredentials(
+      const HarborCredentials(
+        baseUrl: 'http://192.168.1.10:7780',
+        deviceToken: 'token',
+      ),
+    );
+
+    final hints = await client.fetchSpeechHints('workspace-1');
+
+    expect(hints, ['Codex', 'client_test.dart']);
+  });
+
   test('creates a workspace for a Mac folder', () async {
     final client = HarborApiClient(
       httpClient: MockClient((request) async {

@@ -40,6 +40,19 @@ adb -s <device-ip>:5555 shell monkey -p ai.terminalharbor.terminal_harbor_mobile
   -c android.intent.category.LAUNCHER 1
 ```
 
+## Testing speech input
+
+Speech uses the `ai.terminalharbor/speech` method channel and requires a real
+Android recognition service for end-to-end testing. Unit and widget tests mock
+the channel. On a device, confirm that the first tap requests microphone
+permission, the icon changes to Stop while listening, a second tap stops
+recognition, and the final transcript appears in the instruction field without
+being sent. Test an identifier visible in the terminal and a filename within
+three levels of the workspace root to exercise contextual biasing.
+
+The complete language, API, deployment, and troubleshooting notes are in
+[`speech-input.md`](speech-input.md).
+
 The desktop side must run a freshly built `wezterm-gui`
 (`cargo build -p wezterm-gui` in the terminal-harbor repo) or the bridge
 will lack the newest session fields. Deploy/restart the desktop first, then
@@ -73,9 +86,12 @@ the same press does not alter media volume. Other hardware keys pass through.
   `submit: false`; it is disabled for empty input. The return icon uses
   `submit: true` and remains enabled for empty input. These controls intentionally
   use symbols without long-press tooltips.
-- Keep the text field on its own full-width row. The navigation and send icons
-  belong on the action row below it so adding controls never squeezes the input
-  area on narrow phones.
+- Keep the text field at a fixed two-line height on its own full-width row. The
+  navigation and send icons belong on the action row below it so adding controls
+  never squeezes the input area on narrow phones.
+- Preserve the action order: Up, Down, microphone, text-only send, then
+  Enter-send. In particular, the microphone belongs immediately to the right of
+  Down.
 
 ### Enter-to-send and Japanese IME
 

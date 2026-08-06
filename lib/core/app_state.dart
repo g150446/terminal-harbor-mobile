@@ -430,6 +430,10 @@ class HarborAppState extends ChangeNotifier {
     }
   }
 
+  Future<List<String>> fetchSpeechHints(String workspaceId) {
+    return _client.fetchSpeechHints(workspaceId);
+  }
+
   /// Fetch the workspace's terminal screen. Does not toggle [busy] so it can
   /// be used for background polling.
   Future<WorkspaceScreen> fetchScreen(String workspaceId, {int lines = 60}) {

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Terminal Harbor Mobile Bridge
-  version: 1.0.0
+  version: 1.3.0
   description: >
     Local LAN bridge between Terminal Harbor desktop and the mobile app.
     Pair once via QR (harbor://pair), then call authenticated endpoints.
@@ -290,6 +290,38 @@ paths:
                 $ref: "#/components/schemas/Screen"
         "404":
           description: Unknown workspace or no panes
+  /v1/workspaces/{id}/speech/hints:
+    get:
+      summary: Contextual speech-recognition terms for the active pane
+      description: >
+        Returns a bounded, de-duplicated list derived from workspace and agent
+        names, recent rendered terminal text, and directory entry names. Secret-
+        shaped values and hidden/build directories are excluded. The response
+        never contains the full conversation or file contents.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Speech bias terms
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [hints, source]
+                properties:
+                  hints:
+                    type: array
+                    maxItems: 96
+                    items:
+                      type: string
+                      maxLength: 64
+                  source:
+                    type: string
+                    enum: [workspace_context_v1]
+        "404":
+          description: Unknown workspace
 components:
   securitySchemes:
     bearerAuth:

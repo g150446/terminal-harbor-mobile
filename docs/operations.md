@@ -22,6 +22,21 @@ The desktop implementation and its persisted device records live in the
 `terminal-harbor` repository, so API changes must be coordinated across both
 repositories.
 
+## Workspace speech input
+
+The first microphone tap requests `RECORD_AUDIO`; denial is non-fatal and can be
+reversed in Android system settings. Android uses the configured system
+recognition service, which may process audio remotely. Android recognition
+requests restart after each utterance or recoverable silence boundary until the
+user taps Stop. Each result is inserted at the text cursor and never presses
+Enter automatically. The primary language follows the device; Android 14+
+allows automatic switching between Japanese and English. If contextual terms
+are stale, verify the selected workspace and active tab, then retry. The Mac
+scans only three directory levels and 160 terminal lines; speech hints and
+recognized text must not be added to production logs. The speech endpoint
+requires desktop API version 1.3.0 or newer. See
+[`speech-input.md`](speech-input.md) for the complete runbook.
+
 ## Security and data handling
 
 - Pairing records are stored with `flutter_secure_storage` under
@@ -112,9 +127,10 @@ desktop reachable over Tailscale or the same LAN:
 
 ## Remote terminal input controls
 
-The instruction field occupies a full-width row. A separate action row below it
-contains only symbols; do not move these controls back beside the field because
-that makes text editing impractical on narrow phones.
+The instruction field occupies a full-width, fixed two-line row. A separate
+action row below it contains Up, Down, microphone, text-only send, and
+Enter-send in that order. Do not move these controls back beside the field
+because that makes text editing impractical on narrow phones.
 
 | Symbol | Request and behavior |
 |---|---|

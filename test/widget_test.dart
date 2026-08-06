@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +16,7 @@ import 'package:terminal_harbor_mobile/features/workspaces/workspace_list_screen
 
 void main() {
   const textScaleChannel = MethodChannel('ai.terminalharbor/text_scale');
+  const speechChannel = MethodChannel('ai.terminalharbor/speech');
 
   testWidgets('native volume-key updates scale all app text', (tester) async {
     final messenger =
@@ -256,6 +259,80 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('speech recognition inserts a reviewed draft without sending', (
+    tester,
+  ) async {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final secondResult = Completer<Map<String, Object>>();
+    var startCount = 0;
+    var stopCount = 0;
+    messenger.setMockMethodCallHandler(speechChannel, (call) async {
+      if (call.method == 'stopListening') {
+        stopCount += 1;
+        if (!secondResult.isCompleted) {
+          secondResult.complete(<String, Object>{
+            'transcript': '',
+            'alternatives': <String>[],
+            'confidences': <double>[],
+          });
+        }
+        return null;
+      }
+      expect(call.method, 'startListening');
+      startCount += 1;
+      final arguments = call.arguments as Map<Object?, Object?>;
+      expect(arguments['hints'], contains('client_test.dart'));
+      if (startCount == 1) {
+        return <String, Object>{
+          'transcript': 'client_test.dartのテストを実行して',
+          'alternatives': ['client_test.dartのテストを実行して'],
+          'confidences': [0.95],
+        };
+      }
+      return secondResult.future;
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(speechChannel, null);
+    });
+    final client = _FakeWorkspaceClient();
+    final state = HarborAppState(client: client, store: _FakeCredentialStore())
+      ..workspaces = const [
+        HarborWorkspace(
+          id: 'workspace-1',
+          name: 'Project',
+          activity: WorkspaceActivity.idle,
+          selected: true,
+        ),
+      ];
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: const MaterialApp(
+          home: WorkspaceDetailScreen(workspaceId: 'workspace-1'),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('speech-input')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.minLines, 2);
+    expect(field.maxLines, 2);
+    expect(field.controller?.text, 'client_test.dartのテストを実行して');
+    expect(client.sentInstructions, isEmpty);
+    expect(startCount, 2);
+
+    await tester.tap(find.byKey(const ValueKey('speech-input')));
+    await tester.pump();
+    expect(stopCount, 1);
+
+    await tester.pumpWidget(const SizedBox());
+  });
 }
 
 class _FakeCredentialStore extends CredentialStore {
@@ -291,6 +368,12 @@ class _FakeWorkspaceClient extends HarborApiClient {
   @override
   Future<WorkspaceScreen> fetchScreen(String id, {int lines = 60}) async =>
       const WorkspaceScreen(text: '', lines: 0, altScreen: false);
+
+  @override
+  Future<List<String>> fetchSpeechHints(String id) async => const [
+    'Codex',
+    'client_test.dart',
+  ];
 
   @override
   Future<void> sendInstruction(
