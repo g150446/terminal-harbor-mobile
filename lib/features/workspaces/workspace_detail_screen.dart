@@ -74,11 +74,20 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
         lines: _screenHistoryLines,
       );
       if (!mounted) return;
+      // On the first successful load the view is anchored at the top, so the
+      // latest output (at the bottom of the expanded history) would be off
+      // screen and the pane looks blank. Force the initial view to the bottom;
+      // later polls only follow when the user is already near the bottom.
+      final isInitialLoad = _screen == null;
       setState(() {
         _screen = screen;
         _screenError = null;
       });
-      _maybeScrollToBottom();
+      if (isInitialLoad) {
+        _scrollToBottom();
+      } else {
+        _maybeScrollToBottom();
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() => _screenError = e.toString());
@@ -278,6 +287,24 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
         context,
       ).showSnackBar(SnackBar(content: Text(e.toString())));
     }
+  }
+
+  /// Jump to the newest output. Used on the initial load so the latest prompt
+  /// is visible instead of the top of the scrollback history. The scroll view
+  /// is created in the same frame as the first screen, so it may not be
+  /// attached on the first post-frame callback; retry once on the next frame.
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+        return;
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scrollController.hasClients) {
+          _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+        }
+      });
+    });
   }
 
   /// Keep the view pinned to the bottom only when the user is already near
