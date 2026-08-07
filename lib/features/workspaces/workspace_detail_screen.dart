@@ -30,7 +30,7 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
   // A full-screen program repaints by clearing rows, so a window of a few
   // hundred rows can hold very little surviving output. Ask for a deep window
   // so scrolling back reaches real history; the bridge drops the blank rows.
-  static const _screenHistoryLines = 2000;
+  static const _screenHistoryLines = 3500;
 
   final _controller = TextEditingController();
   final _scrollController = ScrollController();
