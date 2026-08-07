@@ -101,8 +101,9 @@ desktop reachable over Tailscale or the same LAN:
    160% without layout exceptions.
 4. Switch workspaces, view the mirrored screen, and send an instruction. Confirm
    that Enter is delivered and the resulting output appears. Produce more than
-   60 lines of harmless output and confirm approximately 300 lines remain
-   available by scrolling upward.
+   60 lines of harmless output and confirm that scrolling upward reaches well
+   past one screen of history. Scrolling up must never reach a blank black
+   region before the oldest output.
 5. With the instruction field empty, tap the return icon and confirm that the
    terminal receives Enter. Tap the Up and Down controls and confirm that shell
    history or the active interactive application moves in both directions. Start

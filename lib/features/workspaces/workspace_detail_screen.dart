@@ -27,7 +27,10 @@ class WorkspaceDetailScreen extends StatefulWidget {
 
 class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
   static const _pollInterval = Duration(seconds: 1);
-  static const _screenHistoryLines = 300;
+  // A full-screen program repaints by clearing rows, so a window of a few
+  // hundred rows can hold very little surviving output. Ask for a deep window
+  // so scrolling back reaches real history; the bridge drops the blank rows.
+  static const _screenHistoryLines = 2000;
 
   final _controller = TextEditingController();
   final _scrollController = ScrollController();
