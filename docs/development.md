@@ -72,15 +72,24 @@ the same press does not alter media volume. Other hardware keys pass through.
 
 ### Screen mirror (`workspace_detail_screen.dart`)
 
-- `Timer.periodic(1s)` polls `GET /v1/workspaces/{id}/screen?lines=3500` via
-  `HarborAppState.fetchScreen`, which deliberately does **not** toggle
-  `busy` so polling never disables the Send button.
-- The desktop accepts at most 5000 lines; the request matches the desktop
-  `scrollback_lines` default of 3500 so the whole buffer is reachable. It is
-  deliberately deep because a full-screen program repaints by clearing rows, so
-  a shallow window holds very little surviving output and scrolling back reaches
-  almost nothing. The bridge drops the blank rows at both ends, so the payload
-  tracks the real output rather than the requested row count.
+- Depth is split in two. `Timer.periodic(1s)` polls a 500-line live tail via
+  `HarborAppState.fetchScreen`, which deliberately does **not** toggle `busy`
+  so polling never disables the Send button. Scrolling more than 120px above
+  the bottom pauses that timer and loads a 17500-line window once.
+- Keep the split. A full-screen program emits many wrapped rows per message, so
+  reaching real history needs a window far too large to re-send every second;
+  polling it at 1Hz would cost roughly a megabyte per second on the pane of an
+  AI coding agent. The desktop accepts at most 20000 lines.
+- The deep window matches `scrollback_lines` in
+  `~/.config/wezterm/wezterm.lua` (17500, five times the built-in default) so
+  the whole desktop buffer is reachable. Raise both together.
+- Pausing the poll while the reader is scrolled up also keeps the text still:
+  the mirror is a rolling "last N rows" window, so an active pane otherwise
+  slides content out from under the reader on every poll.
+- The deep fetch only adds older rows above the current view, so it restores
+  the distance to the bottom rather than a pixel offset, leaving the reader on
+  the same line. The bridge drops blank rows at both ends, so the payload
+  tracks real output rather than the requested row count.
 - Plain text in a monospace font on a black background; auto-scrolls to the
   bottom only when the user is within 120px of the bottom.
 - After sending an instruction, refresh once more after a 300ms delay so the

@@ -27,10 +27,17 @@ class WorkspaceDetailScreen extends StatefulWidget {
 
 class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
   static const _pollInterval = Duration(seconds: 1);
-  // A full-screen program repaints by clearing rows, so a window of a few
-  // hundred rows can hold very little surviving output. Ask for a deep window
-  // so scrolling back reaches real history; the bridge drops the blank rows.
-  static const _screenHistoryLines = 3500;
+  // Live tail. This is re-fetched every second, so it stays small enough that
+  // the repeated payload is cheap on a phone connection while still covering
+  // more than a screenful.
+  static const _livePollLines = 500;
+  // Deep history, fetched only when the reader scrolls up. A full-screen
+  // program emits many wrapped rows per message, so reaching real history
+  // needs a window far larger than anything worth polling every second.
+  static const _deepHistoryLines = 17500;
+  // Distance from the bottom under which the reader counts as tailing the
+  // live output rather than reading back through history.
+  static const _bottomAnchorPixels = 120.0;
 
   final _controller = TextEditingController();
   final _scrollController = ScrollController();
@@ -42,23 +49,81 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
   bool _speechActive = false;
   bool _speechRecognizerStarted = false;
   bool _speechStopRequested = false;
+  // While the reader is scrolled up, polling is paused so the text under their
+  // finger stays still, and the deep window is loaded once instead.
+  bool _readingHistory = false;
+  bool _deepFetchInFlight = false;
 
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshScreen();
       _refreshTabs();
-      _pollTimer = Timer.periodic(_pollInterval, (_) => _refreshScreen());
+      _pollTimer = Timer.periodic(_pollInterval, (_) {
+        // A paused poll keeps both the payload and the scroll position stable
+        // for as long as the reader is looking at older output.
+        if (_readingHistory) return;
+        _refreshScreen();
+      });
     });
   }
 
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _scrollController.removeListener(_onScroll);
     _controller.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients || _closingWorkspace) return;
+    final position = _scrollController.position;
+    final distanceFromBottom = position.maxScrollExtent - position.pixels;
+    final tailing = distanceFromBottom <= _bottomAnchorPixels;
+    if (!_readingHistory && !tailing) {
+      _readingHistory = true;
+      _loadDeepHistory();
+    } else if (_readingHistory && tailing) {
+      _readingHistory = false;
+      _refreshScreen();
+    }
+  }
+
+  /// Page in the desktop's full scrollback once the reader leaves the live
+  /// tail. The extra rows are all older, so they land above the current view:
+  /// holding the distance to the bottom leaves the reader on the same line.
+  Future<void> _loadDeepHistory() async {
+    if (_deepFetchInFlight || !mounted || _closingWorkspace) return;
+    _deepFetchInFlight = true;
+    final anchorFromBottom = _scrollController.hasClients
+        ? _scrollController.position.maxScrollExtent -
+              _scrollController.position.pixels
+        : 0.0;
+    try {
+      final state = context.read<HarborAppState>();
+      final screen = await state.fetchScreen(
+        widget.workspaceId,
+        lines: _deepHistoryLines,
+      );
+      if (!mounted) return;
+      setState(() {
+        _screen = screen;
+        _screenError = null;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_scrollController.hasClients) return;
+        final max = _scrollController.position.maxScrollExtent;
+        _scrollController.jumpTo((max - anchorFromBottom).clamp(0.0, max));
+      });
+    } catch (e) {
+      if (mounted) setState(() => _screenError = e.toString());
+    } finally {
+      _deepFetchInFlight = false;
+    }
   }
 
   HarborWorkspace? _find(HarborAppState state) {
@@ -74,7 +139,7 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
     try {
       final screen = await state.fetchScreen(
         widget.workspaceId,
-        lines: _screenHistoryLines,
+        lines: _livePollLines,
       );
       if (!mounted) return;
       // On the first successful load the view is anchored at the top, so the

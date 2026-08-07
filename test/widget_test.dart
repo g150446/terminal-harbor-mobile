@@ -252,7 +252,7 @@ void main() {
     await tester.pump();
 
     final button = find.byKey(const ValueKey('send-without-enter'));
-    expect(client.lastRequestedScreenLines, 3500);
+    expect(client.lastRequestedScreenLines, 500);
     expect(
       tester.getBottomLeft(find.byType(TextField)).dy,
       lessThanOrEqualTo(tester.getTopLeft(button).dy),
