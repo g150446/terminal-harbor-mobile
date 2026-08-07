@@ -72,9 +72,12 @@ the same press does not alter media volume. Other hardware keys pass through.
 
 ### Screen mirror (`workspace_detail_screen.dart`)
 
-- `Timer.periodic(1s)` polls `GET /v1/workspaces/{id}/screen?lines=60` via
+- `Timer.periodic(1s)` polls `GET /v1/workspaces/{id}/screen?lines=300` via
   `HarborAppState.fetchScreen`, which deliberately does **not** toggle
   `busy` so polling never disables the Send button.
+- The desktop accepts at most 500 lines. Keep the mobile request at 300 unless
+  profiling shows that the one-second payload and text layout remain responsive
+  with a larger history.
 - Plain text in a monospace font on a black background; auto-scrolls to the
   bottom only when the user is within 120px of the bottom.
 - After sending an instruction, refresh once more after a 300ms delay so the

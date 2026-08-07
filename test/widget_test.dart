@@ -243,6 +243,7 @@ void main() {
     await tester.pump();
 
     final button = find.byKey(const ValueKey('send-without-enter'));
+    expect(client.lastRequestedScreenLines, 300);
     expect(
       tester.getBottomLeft(find.byType(TextField)).dy,
       lessThanOrEqualTo(tester.getTopLeft(button).dy),
@@ -348,6 +349,7 @@ class _FakeWorkspaceClient extends HarborApiClient {
   final List<String> sentInstructions = [];
   final List<bool> sentInstructionSubmits = [];
   final List<HarborTerminalKey> sentKeys = [];
+  int? lastRequestedScreenLines;
 
   @override
   Future<List<HarborWorkspace>> listWorkspaces() async => const [
@@ -366,8 +368,10 @@ class _FakeWorkspaceClient extends HarborApiClient {
   ];
 
   @override
-  Future<WorkspaceScreen> fetchScreen(String id, {int lines = 60}) async =>
-      const WorkspaceScreen(text: '', lines: 0, altScreen: false);
+  Future<WorkspaceScreen> fetchScreen(String id, {int lines = 60}) async {
+    lastRequestedScreenLines = lines;
+    return const WorkspaceScreen(text: '', lines: 0, altScreen: false);
+  }
 
   @override
   Future<List<String>> fetchSpeechHints(String id) async => const [

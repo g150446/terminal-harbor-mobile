@@ -27,6 +27,7 @@ class WorkspaceDetailScreen extends StatefulWidget {
 
 class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
   static const _pollInterval = Duration(seconds: 1);
+  static const _screenHistoryLines = 300;
 
   final _controller = TextEditingController();
   final _scrollController = ScrollController();
@@ -68,7 +69,10 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
     if (!mounted || _closingWorkspace) return;
     final state = context.read<HarborAppState>();
     try {
-      final screen = await state.fetchScreen(widget.workspaceId);
+      final screen = await state.fetchScreen(
+        widget.workspaceId,
+        lines: _screenHistoryLines,
+      );
       if (!mounted) return;
       setState(() {
         _screen = screen;

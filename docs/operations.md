@@ -100,7 +100,9 @@ desktop reachable over Tailscale or the same LAN:
    app and confirm the chosen size persists. Confirm scaling stops at 80% and
    160% without layout exceptions.
 4. Switch workspaces, view the mirrored screen, and send an instruction. Confirm
-   that Enter is delivered and the resulting output appears.
+   that Enter is delivered and the resulting output appears. Produce more than
+   60 lines of harmless output and confirm approximately 300 lines remain
+   available by scrolling upward.
 5. With the instruction field empty, tap the return icon and confirm that the
    terminal receives Enter. Tap the Up and Down controls and confirm that shell
    history or the active interactive application moves in both directions.
@@ -228,7 +230,12 @@ The helper `scripts/adb-wifi.sh` can enable, inspect, and disable local Wi-Fi
 ADB. An ADB serial in the `100.64.0.0/10` range may instead be a Tailscale
 address; confirm with `adb shell ip -o -f inet addr show` (`tun0` is typically
 Tailscale). Tailscale ADB remains usable when the phone has no Wi-Fi interface,
-but transfer speed can be much lower than a local connection.
+but transfer speed can be much lower than a local connection. A streamed install
+of the roughly 90 MB arm64 debug APK can produce no progress output and take
+close to 20 minutes. Do not cancel it solely because the command is quiet; wait
+for `Success` or an explicit error, then verify `versionCode`, `versionName`, and
+`primaryCpuAbi` with `dumpsys package`. Prefer USB or local-LAN ADB when rapid
+deployment is required.
 
 Current debug builds warn that `mobile_scanner` still applies the Kotlin Gradle
 Plugin instead of Flutter's newer built-in Kotlin support. The build succeeds
