@@ -12,7 +12,19 @@ import '../models/workspace.dart';
 import '../pairing/pair_uri.dart';
 import '../storage/credentials.dart';
 
-enum HarborTerminalKey { up, down }
+enum HarborTerminalKey {
+  up('up'),
+  down('down'),
+  escape('escape'),
+  ctrlC('ctrl-c');
+
+  const HarborTerminalKey(this.wireName);
+
+  /// The value sent as the `key` field to the desktop bridge. It is kept
+  /// distinct from [name] so control keys can use hyphenated names such as
+  /// `ctrl-c` that Dart identifiers cannot express.
+  final String wireName;
+}
 
 class HarborApiException implements Exception {
   HarborApiException(this.message, {this.statusCode});
@@ -272,7 +284,7 @@ class HarborApiClient {
     final response = await _authorizedRequest(
       'POST',
       '/v1/workspaces/$id/key',
-      body: utf8.encode(jsonEncode({'key': key.name})),
+      body: utf8.encode(jsonEncode({'key': key.wireName})),
     );
     _throwUnlessOk(response, 'Failed to send key');
   }

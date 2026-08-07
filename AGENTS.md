@@ -10,6 +10,13 @@ the subject area (for example, `client_test.dart` and `widget_test.dart`). The
 HTTP contract is `openapi/harbor-mobile.yaml`; operational and design decisions
 are documented in `docs/`. Do not edit generated `build/` or `.dart_tool/` files.
 
+The sibling Terminal Harbor desktop app (the Mac-side bridge that serves this
+API) lives at `/Users/example/projects/terminal-harbor`. Its mobile bridge is
+implemented in Rust at `wezterm-gui/src/harbor_mobile.rs`; the `/v1/workspaces/
+{id}/key` handler and its `terminal_key_code()` mapping define which terminal
+keys the API accepts. Keep the mobile `HarborTerminalKey` values, the OpenAPI
+`key` enum, and that Rust mapping in agreement.
+
 ## Build, Test, and Development Commands
 
 Use the repository’s supported Flutter SDK, then run:

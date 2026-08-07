@@ -105,7 +105,10 @@ desktop reachable over Tailscale or the same LAN:
    available by scrolling upward.
 5. With the instruction field empty, tap the return icon and confirm that the
    terminal receives Enter. Tap the Up and Down controls and confirm that shell
-   history or the active interactive application moves in both directions.
+   history or the active interactive application moves in both directions. Start
+   a long-running command (for example `sleep 30`), tap `^C`, and confirm it is
+   interrupted; open an editor such as `vi`, tap `ESC`, and confirm it leaves
+   insert mode.
 6. Enter a harmless partial command and tap the outlined send icon. Confirm the
    text appears at the terminal cursor without executing. Confirm this icon is
    disabled when the Android input field is empty.
@@ -130,7 +133,7 @@ desktop reachable over Tailscale or the same LAN:
 ## Remote terminal input controls
 
 The instruction field occupies a full-width, fixed two-line row. A separate
-action row below it contains Up, Down, microphone, text-only send, and
+action row below it contains Up, Down, ESC, ^C, microphone, text-only send, and
 Enter-send in that order. Do not move these controls back beside the field
 because that makes text editing impractical on narrow phones.
 
@@ -138,13 +141,18 @@ because that makes text editing impractical on narrow phones.
 |---|---|
 | `↑` | `POST /v1/workspaces/{id}/key` with `{"key":"up"}` |
 | `↓` | `POST /v1/workspaces/{id}/key` with `{"key":"down"}` |
+| `ESC` | `POST /v1/workspaces/{id}/key` with `{"key":"escape"}` |
+| `^C` | `POST /v1/workspaces/{id}/key` with `{"key":"ctrl-c"}` |
 | `➤` | Instruction request with `submit:false`; sends text without Enter and is disabled for blank input |
 | `↵` | Instruction request with `submit:true`; sends text followed by Enter, or Enter alone for blank input |
 
-The symbol buttons intentionally have no long-press tooltip. Keep widget tests
-for vertical field/action-row ordering, blank-input enablement, and both submit
-values when changing this area. Up and Down require desktop API version 1.2.0 or
-newer; the two instruction modes use the existing instruction endpoint.
+The ESC and ^C buttons show tooltips; the pure-symbol buttons intentionally have
+no long-press tooltip. Keep widget tests for vertical field/action-row ordering,
+blank-input enablement, and both submit values when changing this area. Up and
+Down require desktop API version 1.2.0 or newer; ESC and ^C require the desktop
+API revision that accepts those key names (see the mapping in
+`wezterm-gui/src/harbor_mobile.rs`). The two instruction modes use the existing
+instruction endpoint.
 
 ## Android volume-key text scaling
 
@@ -314,7 +322,7 @@ sharing reports outside the trusted maintenance team.
 | Full-screen red error after closing the create dialog | Confirm the mobile build includes the controller-free dialog and run the widget regression test. Restarting the app is safe; paired credentials remain stored. |
 | New-tab action returns `404` | Restart a desktop GUI that exposes API version 1.1.0 or newer before updating the mobile app. |
 | Up/Down action returns `404` | The running desktop predates the key endpoint. Deploy and session-preserving restart API version 1.2.0 or newer, then retry without re-pairing. |
-| Key action returns `400` | Only `up` and `down` are accepted. Check the mobile/API revision pair and the request body before changing credentials. |
+| Key action returns `400` | Only `up`, `down`, `escape`, and `ctrl-c` are accepted. A `400` for `escape`/`ctrl-c` means the desktop predates those key names; check the mobile/API revision pair and the request body before changing credentials. |
 | Closing a tab returns `409` | Expected for the final tab. Cancel and use **Close workspace** only if terminating the whole workspace is intended. |
 | Workspace closes but refresh disconnects | Closing the final desktop workspace may remove the final GUI window. The confirmed local removal remains visible; relaunch Terminal Harbor if the bridge exited. |
 | Volume keys change media volume instead of app text | Confirm Terminal Harbor is foregrounded and the installed Android build contains the `ai.terminalharbor/text_scale` channel. Restart the app before reinstalling; pairing does not need to be removed. |

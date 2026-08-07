@@ -83,7 +83,7 @@ void main() {
     await client.sendInstruction('workspace-1', 'draft', submit: false);
   });
 
-  test('sends terminal arrow keys', () async {
+  test('sends terminal navigation and control keys', () async {
     final keys = <String>[];
     final client = HarborApiClient(
       httpClient: MockClient((request) async {
@@ -103,8 +103,10 @@ void main() {
 
     await client.sendKey('workspace-1', HarborTerminalKey.up);
     await client.sendKey('workspace-1', HarborTerminalKey.down);
+    await client.sendKey('workspace-1', HarborTerminalKey.escape);
+    await client.sendKey('workspace-1', HarborTerminalKey.ctrlC);
 
-    expect(keys, ['up', 'down']);
+    expect(keys, ['up', 'down', 'escape', 'ctrl-c']);
   });
 
   test('loads contextual speech recognition hints', () async {

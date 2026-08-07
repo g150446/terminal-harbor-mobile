@@ -244,7 +244,7 @@ paths:
           description: Unknown workspace
   /v1/workspaces/{id}/key:
     post:
-      summary: Send a terminal navigation key to the workspace active pane
+      summary: Send a terminal navigation or control key to the workspace active pane
       security:
         - bearerAuth: []
       parameters:
@@ -259,7 +259,11 @@ paths:
               properties:
                 key:
                   type: string
-                  enum: [up, down]
+                  description: >
+                    Navigation keys (up, down) move through the active pane;
+                    control keys deliver Escape and Ctrl-C to the running
+                    program.
+                  enum: [up, down, escape, ctrl-c]
       responses:
         "200":
           description: Key sent

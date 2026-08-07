@@ -611,6 +611,42 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
                                     ),
                               icon: const Icon(Icons.keyboard_arrow_down),
                             ),
+                            IconButton.filledTonal(
+                              key: const ValueKey('escape-key'),
+                              tooltip: 'Send Escape',
+                              onPressed: state.busy
+                                  ? null
+                                  : () => _sendKey(
+                                      state,
+                                      workspace,
+                                      HarborTerminalKey.escape,
+                                    ),
+                              icon: const Text(
+                                'ESC',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            IconButton.filledTonal(
+                              key: const ValueKey('ctrl-c-key'),
+                              tooltip: 'Send Ctrl-C',
+                              onPressed: state.busy
+                                  ? null
+                                  : () => _sendKey(
+                                      state,
+                                      workspace,
+                                      HarborTerminalKey.ctrlC,
+                                    ),
+                              icon: const Text(
+                                '^C',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
                             const SizedBox(width: 4),
                             IconButton.filled(
                               key: const ValueKey('speech-input'),

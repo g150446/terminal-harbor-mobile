@@ -83,8 +83,11 @@ the same press does not alter media volume. Other hardware keys pass through.
 - After sending an instruction, refresh once more after a 300ms delay so the
   echoed command appears immediately.
 - An empty instruction is intentional: it sends no pasted text but keeps
-  `submit: true`, producing a real Enter key event. Up and Down controls use
-  `POST /v1/workspaces/{id}/key`; do not emulate them with escape-sequence text.
+  `submit: true`, producing a real Enter key event. The Up, Down, ESC, and ^C
+  controls use `POST /v1/workspaces/{id}/key`; do not emulate them with
+  escape-sequence text. The bridge maps `escape` and `ctrl-c` to real key
+  events (Escape as the raw byte, Ctrl-C as `c` with the CTRL modifier) so the
+  active keyboard protocol encodes them correctly.
 - The outlined send icon uses the existing instruction endpoint with
   `submit: false`; it is disabled for empty input. The return icon uses
   `submit: true` and remains enabled for empty input. These controls intentionally
@@ -92,9 +95,9 @@ the same press does not alter media volume. Other hardware keys pass through.
 - Keep the text field at a fixed two-line height on its own full-width row. The
   navigation and send icons belong on the action row below it so adding controls
   never squeezes the input area on narrow phones.
-- Preserve the action order: Up, Down, microphone, text-only send, then
-  Enter-send. In particular, the microphone belongs immediately to the right of
-  Down.
+- Preserve the action order: Up, Down, ESC, ^C, microphone, text-only send,
+  then Enter-send. In particular, the microphone belongs immediately to the
+  right of ^C.
 
 ### Enter-to-send and Japanese IME
 
