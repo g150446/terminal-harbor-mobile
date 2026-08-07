@@ -552,19 +552,6 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
           ? const Center(child: Text('Workspace not found'))
           : Column(
               children: [
-                ListTile(
-                  title: Text(workspace.name),
-                  subtitle: Text(
-                    [
-                      'Status: ${workspace.activity.label}',
-                      if (workspace.process != null)
-                        'Agent: ${workspace.process}',
-                      if (workspace.message != null) workspace.message!,
-                    ].join('\n'),
-                  ),
-                  dense: true,
-                ),
-                const Divider(height: 1),
                 Expanded(
                   child: Container(
                     width: double.infinity,
