@@ -44,6 +44,32 @@ payloads. Add widget regressions for layout, dialogs, IME handling, and button
 enablement. Run `flutter analyze` and the complete `flutter test` suite before
 committing. Platform-channel changes must also compile in an Android APK.
 
+## Documentation Maintenance
+
+Whenever code is added or modified, review the related maintenance
+documentation in the same change. Update it whenever the implementation would
+otherwise make the documentation incomplete, inaccurate, or misleading. In
+particular, keep `docs/`, `README.md`, API specifications, operational
+procedures, and design-decision records aligned with changes to:
+
+- External or internal APIs, data formats, and communication contracts.
+- Architecture, component responsibilities, and dependencies.
+- Build, test, deployment, configuration, and operational procedures.
+- Security, authentication, storage, migration, recovery, and rollback behavior.
+- User-visible behavior, constraints, and compatibility requirements.
+
+For shared mobile API changes, update `openapi/harbor-mobile.yaml` and the
+sibling Terminal Harbor desktop bridge as described above. For pairing,
+destructive workspace actions, deployment, or rollback changes, review and
+update `docs/operations.md`. Record significant design decisions and their
+rationale in `docs/`.
+
+If no suitable document exists and future maintainers need context, add a
+focused Markdown file under `docs/` that explains the reason for the change,
+its assumptions and impact, and how to verify it. Do not create documentation
+for trivial refactors or self-evident fixes. When documentation does not need an
+update, state that fact and the reason briefly in the completion report.
+
 ## Commit & Pull Request Guidelines
 
 Recent commits use short imperative subjects such as `Add volume-key text
