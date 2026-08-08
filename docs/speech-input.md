@@ -2,7 +2,8 @@
 
 Maintenance notes for the workspace microphone feature. This feature dictates
 text to the active AI agent; it is intentionally separate from any future
-app-management voice assistant.
+app-management voice assistant. That assistant is designed, but not
+implemented, in [`voice-control.md`](voice-control.md).
 
 ## User-visible contract
 
