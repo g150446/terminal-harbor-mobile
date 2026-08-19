@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Terminal Harbor Mobile Bridge
-  version: 1.3.0
+  version: 1.5.0
   description: >
     Local LAN bridge between Terminal Harbor desktop and the mobile app.
     Pair once via QR (harbor://pair), then call authenticated endpoints.
@@ -261,9 +261,9 @@ paths:
                   type: string
                   description: >
                     Navigation keys (up, down) move through the active pane;
-                    control keys deliver Escape and Ctrl-C to the running
-                    program.
-                  enum: [up, down, escape, ctrl-c]
+                    control keys deliver Escape, Ctrl-C, Space, Tab, and
+                    Shift+Tab to the running program.
+                  enum: [up, down, escape, ctrl-c, space, tab, shift-tab]
       responses:
         "200":
           description: Key sent
@@ -441,6 +441,9 @@ components:
           format: uuid
         name:
           type: string
+        directory:
+          type: string
+          description: Live directory basename shown in the desktop sidebar
         root:
           type: string
           nullable: true

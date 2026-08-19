@@ -112,6 +112,9 @@ void main() {
     await state.sendKey(workspace, HarborTerminalKey.down);
     await state.sendKey(workspace, HarborTerminalKey.escape);
     await state.sendKey(workspace, HarborTerminalKey.ctrlC);
+    await state.sendKey(workspace, HarborTerminalKey.space);
+    await state.sendKey(workspace, HarborTerminalKey.tab);
+    await state.sendKey(workspace, HarborTerminalKey.shiftTab);
 
     expect(client.sentInstructions, ['', 'draft']);
     expect(client.sentInstructionSubmits, [true, false]);
@@ -120,6 +123,9 @@ void main() {
       HarborTerminalKey.down,
       HarborTerminalKey.escape,
       HarborTerminalKey.ctrlC,
+      HarborTerminalKey.space,
+      HarborTerminalKey.tab,
+      HarborTerminalKey.shiftTab,
     ]);
   });
 }

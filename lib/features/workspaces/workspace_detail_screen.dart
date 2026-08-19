@@ -671,90 +671,151 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
                         const SizedBox(height: 4),
                         Row(
                           children: [
-                            IconButton.filledTonal(
-                              key: const ValueKey('up-key'),
-                              onPressed: state.busy
-                                  ? null
-                                  : () => _sendKey(
-                                      state,
-                                      workspace,
-                                      HarborTerminalKey.up,
+                            Expanded(
+                              child: Wrap(
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  IconButton.filledTonal(
+                                    key: const ValueKey('up-key'),
+                                    onPressed: state.busy
+                                        ? null
+                                        : () => _sendKey(
+                                            state,
+                                            workspace,
+                                            HarborTerminalKey.up,
+                                          ),
+                                    icon: const Icon(Icons.keyboard_arrow_up),
+                                  ),
+                                  IconButton.filledTonal(
+                                    key: const ValueKey('down-key'),
+                                    onPressed: state.busy
+                                        ? null
+                                        : () => _sendKey(
+                                            state,
+                                            workspace,
+                                            HarborTerminalKey.down,
+                                          ),
+                                    icon: const Icon(Icons.keyboard_arrow_down),
+                                  ),
+                                  IconButton.filledTonal(
+                                    key: const ValueKey('escape-key'),
+                                    tooltip: 'Send Escape',
+                                    onPressed: state.busy
+                                        ? null
+                                        : () => _sendKey(
+                                            state,
+                                            workspace,
+                                            HarborTerminalKey.escape,
+                                          ),
+                                    icon: const Text(
+                                      'ESC',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
-                              icon: const Icon(Icons.keyboard_arrow_up),
-                            ),
-                            IconButton.filledTonal(
-                              key: const ValueKey('down-key'),
-                              onPressed: state.busy
-                                  ? null
-                                  : () => _sendKey(
-                                      state,
-                                      workspace,
-                                      HarborTerminalKey.down,
+                                  ),
+                                  IconButton.filledTonal(
+                                    key: const ValueKey('ctrl-c-key'),
+                                    tooltip: 'Send Ctrl-C',
+                                    onPressed: state.busy
+                                        ? null
+                                        : () => _sendKey(
+                                            state,
+                                            workspace,
+                                            HarborTerminalKey.ctrlC,
+                                          ),
+                                    icon: const Text(
+                                      '^C',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
-                              icon: const Icon(Icons.keyboard_arrow_down),
-                            ),
-                            IconButton.filledTonal(
-                              key: const ValueKey('escape-key'),
-                              tooltip: 'Send Escape',
-                              onPressed: state.busy
-                                  ? null
-                                  : () => _sendKey(
-                                      state,
-                                      workspace,
-                                      HarborTerminalKey.escape,
+                                  ),
+                                  IconButton.filledTonal(
+                                    key: const ValueKey('space-key'),
+                                    tooltip: 'Send Space',
+                                    onPressed: state.busy
+                                        ? null
+                                        : () => _sendKey(
+                                            state,
+                                            workspace,
+                                            HarborTerminalKey.space,
+                                          ),
+                                    icon: const Text(
+                                      'SPC',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
-                              icon: const Text(
-                                'ESC',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                                  ),
+                                  IconButton.filledTonal(
+                                    key: const ValueKey('tab-key'),
+                                    tooltip: 'Send Tab',
+                                    onPressed: state.busy
+                                        ? null
+                                        : () => _sendKey(
+                                            state,
+                                            workspace,
+                                            HarborTerminalKey.tab,
+                                          ),
+                                    icon: const Text(
+                                      'Tab',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton.filledTonal(
+                                    key: const ValueKey('shift-tab-key'),
+                                    tooltip: 'Send Shift+Tab',
+                                    onPressed: state.busy
+                                        ? null
+                                        : () => _sendKey(
+                                            state,
+                                            workspace,
+                                            HarborTerminalKey.shiftTab,
+                                          ),
+                                    icon: const Text(
+                                      '⇧⇥',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  IconButton.filled(
+                                    key: const ValueKey('speech-input'),
+                                    tooltip: _speechStopRequested
+                                        ? 'Finishing speech input'
+                                        : _speechActive
+                                        ? 'Stop listening'
+                                        : 'Speak instruction',
+                                    onPressed:
+                                        state.busy || _speechStopRequested
+                                        ? null
+                                        : () => _toggleSpeech(state),
+                                    style: _speechActive
+                                        ? IconButton.styleFrom(
+                                            backgroundColor: Colors.redAccent,
+                                            foregroundColor: Colors.white,
+                                          )
+                                        : null,
+                                    icon: Icon(
+                                      _speechStopRequested
+                                          ? Icons.hourglass_top
+                                          : _speechActive
+                                          ? Icons.stop
+                                          : Icons.mic_none,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            IconButton.filledTonal(
-                              key: const ValueKey('ctrl-c-key'),
-                              tooltip: 'Send Ctrl-C',
-                              onPressed: state.busy
-                                  ? null
-                                  : () => _sendKey(
-                                      state,
-                                      workspace,
-                                      HarborTerminalKey.ctrlC,
-                                    ),
-                              icon: const Text(
-                                '^C',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            IconButton.filled(
-                              key: const ValueKey('speech-input'),
-                              tooltip: _speechStopRequested
-                                  ? 'Finishing speech input'
-                                  : _speechActive
-                                  ? 'Stop listening'
-                                  : 'Speak instruction',
-                              onPressed: state.busy || _speechStopRequested
-                                  ? null
-                                  : () => _toggleSpeech(state),
-                              style: _speechActive
-                                  ? IconButton.styleFrom(
-                                      backgroundColor: Colors.redAccent,
-                                      foregroundColor: Colors.white,
-                                    )
-                                  : null,
-                              icon: Icon(
-                                _speechStopRequested
-                                    ? Icons.hourglass_top
-                                    : _speechActive
-                                    ? Icons.stop
-                                    : Icons.mic_none,
-                              ),
-                            ),
-                            const Spacer(),
                             ValueListenableBuilder<TextEditingValue>(
                               valueListenable: _controller,
                               builder: (context, value, _) => IconButton(

@@ -105,8 +105,19 @@ void main() {
     await client.sendKey('workspace-1', HarborTerminalKey.down);
     await client.sendKey('workspace-1', HarborTerminalKey.escape);
     await client.sendKey('workspace-1', HarborTerminalKey.ctrlC);
+    await client.sendKey('workspace-1', HarborTerminalKey.space);
+    await client.sendKey('workspace-1', HarborTerminalKey.tab);
+    await client.sendKey('workspace-1', HarborTerminalKey.shiftTab);
 
-    expect(keys, ['up', 'down', 'escape', 'ctrl-c']);
+    expect(keys, [
+      'up',
+      'down',
+      'escape',
+      'ctrl-c',
+      'space',
+      'tab',
+      'shift-tab',
+    ]);
   });
 
   test('loads contextual speech recognition hints', () async {

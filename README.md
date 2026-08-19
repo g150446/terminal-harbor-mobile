@@ -9,10 +9,12 @@ Flutter client for remote workspace control of [Terminal Harbor](https://github.
 - List Harbor workspaces and agent activity
 - Create, switch, and close workspaces
 - List, create, switch, and close tabs within a workspace
-- **Mirror the active pane's screen** (plain text, last 60 lines, polled every second)
+- **Mirror the active pane's screen** (plain text, 500-line live tail polled
+  every second; scrolling up loads deeper history)
 - Send instruction text to the workspace’s active pane (for AI agents) — Send
   also delivers a real Enter key event, and the result appears in the mirrored
   screen
+- Send allowlisted keys: Up, Down, ESC, ^C, Space, Tab, and Shift+Tab
 
 ## Requirements
 

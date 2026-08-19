@@ -95,21 +95,23 @@ the same press does not alter media volume. Other hardware keys pass through.
 - After sending an instruction, refresh once more after a 300ms delay so the
   echoed command appears immediately.
 - An empty instruction is intentional: it sends no pasted text but keeps
-  `submit: true`, producing a real Enter key event. The Up, Down, ESC, and ^C
-  controls use `POST /v1/workspaces/{id}/key`; do not emulate them with
-  escape-sequence text. The bridge maps `escape` and `ctrl-c` to real key
-  events (Escape as the raw byte, Ctrl-C as `c` with the CTRL modifier) so the
-  active keyboard protocol encodes them correctly.
+  `submit: true`, producing a real Enter key event. The Up, Down, ESC, ^C,
+  SPC, Tab, and ⇧⇥ controls use `POST /v1/workspaces/{id}/key`; do not emulate them
+  with escape-sequence text. The bridge maps `escape` and `ctrl-c` to real key
+  events (Escape as the raw byte, Ctrl-C as `c` with the CTRL modifier), `space`
+  to a space character, `tab` to Tab with no modifiers, and `shift-tab` to Tab
+  with SHIFT, so the active keyboard protocol encodes them correctly.
 - The outlined send icon uses the existing instruction endpoint with
   `submit: false`; it is disabled for empty input. The return icon uses
   `submit: true` and remains enabled for empty input. These controls intentionally
   use symbols without long-press tooltips.
 - Keep the text field at a fixed two-line height on its own full-width row. The
   navigation and send icons belong on the action row below it so adding controls
-  never squeezes the input area on narrow phones.
-- Preserve the action order: Up, Down, ESC, ^C, microphone, text-only send,
-  then Enter-send. In particular, the microphone belongs immediately to the
-  right of ^C.
+  never squeezes the input area on narrow phones. Key buttons wrap; send stays
+  on the right.
+- Preserve the action order: Up, Down, ESC, ^C, SPC, Tab, ⇧⇥, microphone, text-only
+  send, then Enter-send. The microphone belongs immediately to the right of the
+  control keys.
 
 ### Enter-to-send and Japanese IME
 

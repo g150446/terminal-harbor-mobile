@@ -218,6 +218,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.byKey(const ValueKey('ctrl-c-key')));
     await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.byKey(const ValueKey('space-key')));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.byKey(const ValueKey('tab-key')));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.byKey(const ValueKey('shift-tab-key')));
+    await tester.pump(const Duration(milliseconds: 200));
 
     expect(client.sentInstructions, ['']);
     expect(client.sentKeys, [
@@ -225,6 +231,9 @@ void main() {
       HarborTerminalKey.down,
       HarborTerminalKey.escape,
       HarborTerminalKey.ctrlC,
+      HarborTerminalKey.space,
+      HarborTerminalKey.tab,
+      HarborTerminalKey.shiftTab,
     ]);
 
     await tester.pumpWidget(const SizedBox());

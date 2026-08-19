@@ -126,7 +126,7 @@ Step 4 is not optional. An invalid alias, or a misrecognition such as
 
 ### Phase 3 — picker navigation (API change required)
 
-The `key` enum is `[up, down, escape, ctrl-c]`. It has no `enter`, so an
+The `key` enum is `[up, down, escape, ctrl-c, space, tab, shift-tab]`. It has no `enter`, so an
 interactive picker cannot be confirmed today; `instruction` with `submit: true`
 is the only path that delivers Enter, and it requires accompanying text.
 

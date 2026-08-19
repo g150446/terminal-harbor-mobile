@@ -7,11 +7,11 @@ decisions are documented in `docs/`. Do not edit generated `build/` or
 `.dart_tool/` files.
 
 The sibling Terminal Harbor desktop app (the Mac-side bridge that serves this
-API) lives at `/Users/example/projects/harbor/terminal-harbor`. Its mobile bridge is
-implemented in Rust at `wezterm-gui/src/harbor_mobile.rs`; the `/v1/workspaces/
-{id}/key` handler and its `terminal_key_code()` mapping define which terminal
-keys the API accepts. Keep the mobile `HarborTerminalKey` values, the OpenAPI
-`key` enum, and that Rust mapping in agreement.
+API) lives at `../terminal-harbor`, alongside this repository. Its mobile
+bridge is implemented in Rust at `wezterm-gui/src/harbor_mobile.rs`; the
+`/v1/workspaces/{id}/key` handler and its `terminal_key_code()` mapping define
+which terminal keys the API accepts. Keep the mobile `HarborTerminalKey`
+values, the OpenAPI `key` enum, and that Rust mapping in agreement.
 
 ## Build, Test, and Development Commands
 

@@ -134,9 +134,10 @@ desktop reachable over Tailscale or the same LAN:
 ## Remote terminal input controls
 
 The instruction field occupies a full-width, fixed two-line row. A separate
-action row below it contains Up, Down, ESC, ^C, microphone, text-only send, and
+action row below it contains Up, Down, ESC, ^C, SPC, Tab, ⇧⇥, microphone, text-only send, and
 Enter-send in that order. Do not move these controls back beside the field
-because that makes text editing impractical on narrow phones.
+because that makes text editing impractical on narrow phones. Extra keys wrap
+instead of shrinking the field.
 
 | Symbol | Request and behavior |
 |---|---|
@@ -144,14 +145,18 @@ because that makes text editing impractical on narrow phones.
 | `↓` | `POST /v1/workspaces/{id}/key` with `{"key":"down"}` |
 | `ESC` | `POST /v1/workspaces/{id}/key` with `{"key":"escape"}` |
 | `^C` | `POST /v1/workspaces/{id}/key` with `{"key":"ctrl-c"}` |
+| `SPC` | `POST /v1/workspaces/{id}/key` with `{"key":"space"}` |
+| `Tab` | `POST /v1/workspaces/{id}/key` with `{"key":"tab"}` |
+| `⇧⇥` | `POST /v1/workspaces/{id}/key` with `{"key":"shift-tab"}` |
 | `➤` | Instruction request with `submit:false`; sends text without Enter and is disabled for blank input |
 | `↵` | Instruction request with `submit:true`; sends text followed by Enter, or Enter alone for blank input |
 
-The ESC and ^C buttons show tooltips; the pure-symbol buttons intentionally have
+The ESC, ^C, SPC, Tab, and ⇧⇥ buttons show tooltips; the pure-symbol buttons intentionally have
 no long-press tooltip. Keep widget tests for vertical field/action-row ordering,
 blank-input enablement, and both submit values when changing this area. Up and
 Down require desktop API version 1.2.0 or newer; ESC and ^C require the desktop
-API revision that accepts those key names (see the mapping in
+API revision that accepts those key names; SPC and ⇧⇥ require API 1.4.0; Tab
+requires API 1.5.0 (see the mapping in
 `wezterm-gui/src/harbor_mobile.rs`). The two instruction modes use the existing
 instruction endpoint.
 
@@ -323,7 +328,7 @@ sharing reports outside the trusted maintenance team.
 | Full-screen red error after closing the create dialog | Confirm the mobile build includes the controller-free dialog and run the widget regression test. Restarting the app is safe; paired credentials remain stored. |
 | New-tab action returns `404` | Restart a desktop GUI that exposes API version 1.1.0 or newer before updating the mobile app. |
 | Up/Down action returns `404` | The running desktop predates the key endpoint. Deploy and session-preserving restart API version 1.2.0 or newer, then retry without re-pairing. |
-| Key action returns `400` | Only `up`, `down`, `escape`, and `ctrl-c` are accepted. A `400` for `escape`/`ctrl-c` means the desktop predates those key names; check the mobile/API revision pair and the request body before changing credentials. |
+| Key action returns `400` | Only `up`, `down`, `escape`, `ctrl-c`, `space`, `tab`, and `shift-tab` are accepted. A `400` for a new key name means the desktop predates that revision; check the mobile/API pair and the request body before changing credentials. |
 | Closing a tab returns `409` | Expected for the final tab. Cancel and use **Close workspace** only if terminating the whole workspace is intended. |
 | Workspace closes but refresh disconnects | Closing the final desktop workspace may remove the final GUI window. The confirmed local removal remains visible; relaunch Terminal Harbor if the bridge exited. |
 | Volume keys change media volume instead of app text | Confirm Terminal Harbor is foregrounded and the installed Android build contains the `ai.terminalharbor/text_scale` channel. Restart the app before reinstalling; pairing does not need to be removed. |
