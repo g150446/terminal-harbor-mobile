@@ -135,6 +135,45 @@ void main() {
     expect(find.text('New workspace'), findsOneWidget);
   });
 
+  testWidgets('workspace rows match the Mac sidebar contract', (tester) async {
+    final state = HarborAppState(store: _FakeCredentialStore())
+      ..workspaces = const [
+        HarborWorkspace(
+          id: 'workspace-1',
+          name: 'harbor',
+          directory: 'terminal-harbor',
+          activity: WorkspaceActivity.running,
+          process: 'zsh',
+          message: 'should-not-show',
+          agent: 'Claude',
+          summary: 'Fixing the parser',
+          selected: true,
+        ),
+        HarborWorkspace(
+          id: 'workspace-2',
+          name: 'harbor 2',
+          directory: 'dotfiles',
+          activity: WorkspaceActivity.idle,
+          process: 'zsh',
+          selected: false,
+        ),
+      ];
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: const MaterialApp(home: WorkspaceListScreen()),
+      ),
+    );
+
+    expect(find.text('●  terminal-harbor'), findsOneWidget);
+    expect(find.text('  Claude\n  Fixing the parser'), findsOneWidget);
+    expect(find.text('○  dotfiles'), findsOneWidget);
+    expect(find.text('harbor'), findsNothing);
+    expect(find.textContaining('zsh'), findsNothing);
+    expect(find.text('Idle'), findsNothing);
+    expect(find.text('Running'), findsNothing);
+  });
+
   testWidgets('tab and workspace close actions require confirmation', (
     tester,
   ) async {

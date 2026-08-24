@@ -90,8 +90,10 @@ the same press does not alter media volume. Other hardware keys pass through.
   the distance to the bottom rather than a pixel offset, leaving the reader on
   the same line. The bridge drops blank rows at both ends, so the payload
   tracks real output rather than the requested row count.
-- Plain text in a monospace font on a black background; auto-scrolls to the
-  bottom only when the user is within 120px of the bottom.
+- Plain `text` plus palette-resolved color `runs` in a monospace font; the
+  default foreground follows the Mac pane palette (`#b2b2b2` unless the user
+  set a color scheme). Older desktops without `runs` stay `#E6E6E6` on black.
+  Auto-scrolls to the bottom only when the user is within 120px of the bottom.
 - After sending an instruction, refresh once more after a 300ms delay so the
   echoed command appears immediately.
 - An empty instruction is intentional: it sends no pasted text but keeps

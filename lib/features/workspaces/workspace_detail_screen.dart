@@ -526,6 +526,53 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
     );
   }
 
+  static const _legacyForeground = Color(0xFFE6E6E6);
+
+  Color _terminalForeground(WorkspaceScreen screen) {
+    final value = parseCssColor(screen.foreground);
+    return value != null ? Color(value) : _legacyForeground;
+  }
+
+  Color _terminalBackground(WorkspaceScreen screen) {
+    final value = parseCssColor(screen.background);
+    return value != null ? Color(value) : Colors.black;
+  }
+
+  TextSpan _terminalSpans(WorkspaceScreen screen) {
+    const base = TextStyle(fontFamily: 'monospace', fontSize: 12, height: 1.25);
+    final defaultFg = _terminalForeground(screen);
+    final slices = screen.styledSlices();
+    if (slices.isEmpty) {
+      return TextSpan(
+        style: base.copyWith(color: defaultFg),
+        text: screen.text,
+      );
+    }
+    return TextSpan(
+      style: base.copyWith(color: defaultFg),
+      children: [
+        for (final slice in slices)
+          TextSpan(
+            text: slice.text,
+            style: TextStyle(
+              color: _colorOr(slice.fg, defaultFg),
+              backgroundColor: _colorOrNull(slice.bg),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Color _colorOr(String? raw, Color fallback) {
+    final value = parseCssColor(raw);
+    return value != null ? Color(value) : fallback;
+  }
+
+  Color? _colorOrNull(String? raw) {
+    final value = parseCssColor(raw);
+    return value != null ? Color(value) : null;
+  }
+
   Widget _buildTerminalView() {
     final text = _screen?.text;
     final Widget child;
@@ -550,15 +597,7 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
         padding: const EdgeInsets.all(8),
         child: SizedBox(
           width: double.infinity,
-          child: Text(
-            text,
-            style: const TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 12,
-              height: 1.25,
-              color: Color(0xFFE6E6E6),
-            ),
-          ),
+          child: Text.rich(_terminalSpans(_screen!)),
         ),
       );
     }
@@ -572,7 +611,7 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(workspace?.name ?? 'Workspace'),
+        title: Text(workspace?.displayTitle ?? 'Workspace'),
         actions: [
           IconButton(
             tooltip: 'New tab',
@@ -623,7 +662,9 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
                 Expanded(
                   child: Container(
                     width: double.infinity,
-                    color: Colors.black,
+                    color: _screen != null
+                        ? _terminalBackground(_screen!)
+                        : Colors.black,
                     child: _buildTerminalView(),
                   ),
                 ),

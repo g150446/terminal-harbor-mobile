@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Terminal Harbor Mobile Bridge
-  version: 1.5.0
+  version: 1.6.0
   description: >
     Local LAN bridge between Terminal Harbor desktop and the mobile app.
     Pair once via QR (harbor://pair), then call authenticated endpoints.
@@ -273,7 +273,7 @@ paths:
           description: Unknown workspace
   /v1/workspaces/{id}/screen:
     get:
-      summary: Last N lines of the workspace active pane as plain text
+      summary: Last N lines of the workspace active pane, with optional color runs
       security:
         - bearerAuth: []
       parameters:
@@ -432,6 +432,34 @@ components:
           type: integer
         alt_screen:
           type: boolean
+        foreground:
+          type: string
+          description: Default terminal foreground as #rrggbb from the pane palette
+        background:
+          type: string
+          description: Default terminal background as #rrggbb from the pane palette
+        runs:
+          type: array
+          description: >
+            Run-length color spans covering `text` from the start. Each `n` is a
+            Unicode scalar count; omitted `fg`/`bg` use the default colors.
+            Adjacent cells of the same resolved color are merged. Older
+            desktops omit this field.
+          items:
+            $ref: "#/components/schemas/ScreenRun"
+    ScreenRun:
+      type: object
+      required: [n]
+      properties:
+        n:
+          type: integer
+          minimum: 1
+        fg:
+          type: string
+          description: Foreground #rrggbb when it differs from the default
+        bg:
+          type: string
+          description: Background #rrggbb when it differs from the default
     Workspace:
       type: object
       required: [id, name, activity, selected]
@@ -458,6 +486,18 @@ components:
         message:
           type: string
           nullable: true
+        agent:
+          type: string
+          nullable: true
+          description: >
+            Sidebar agent label. Present only while an AI agent is running
+            (TH_AGENT_NAME, else a known agent process). Shells are omitted.
+        summary:
+          type: string
+          nullable: true
+          description: >
+            One-line task summary for that same agent, from TH_AGENT_MESSAGE
+            or a usable pane title. Omitted when no agent is running.
         selected:
           type: boolean
     Tab:

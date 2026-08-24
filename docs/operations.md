@@ -122,12 +122,17 @@ desktop reachable over Tailscale or the same LAN:
 11. From the workspace list, create one workspace with the prefilled current
    desktop directory and another with an explicit existing absolute path. Confirm
    that Terminal Harbor activates each workspace and the mobile list refreshes.
-12. Open and cancel the **New workspace** dialog. Confirm that the dialog closes
+   Rows should show the activity glyph and live directory basename, matching the
+   Mac sidebar, not the creation-time workspace name or a shell process such as
+   `zsh`.
+12. Open a workspace whose Mac pane has colored output. Confirm the Android
+   mirror uses the same default grey and ANSI colors, not a flat near-white.
+13. Open and cancel the **New workspace** dialog. Confirm that the dialog closes
    without a Flutter red error screen. Submit a relative or missing path and
    confirm that the app shows a recoverable error without leaving the list.
-13. In one disposable workspace, create a second tab, switch between both tabs,
+14. In one disposable workspace, create a second tab, switch between both tabs,
     close the non-final tab, and confirm the final-tab close control is disabled.
-14. Close the disposable workspace from Android. Confirm the warning mentions
+15. Close the disposable workspace from Android. Confirm the warning mentions
     all tabs and processes, the workspace disappears, and another workspace is
     activated when available.
 

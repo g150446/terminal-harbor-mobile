@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
-import '../../core/models/workspace.dart';
 import 'workspace_detail_screen.dart';
 
 class WorkspaceListScreen extends StatelessWidget {
@@ -57,24 +56,6 @@ class WorkspaceListScreen extends StatelessWidget {
           context,
         ).showSnackBar(SnackBar(content: Text(e.toString())));
       }
-    }
-  }
-
-  Color _activityColor(BuildContext context, WorkspaceActivity activity) {
-    final scheme = Theme.of(context).colorScheme;
-    switch (activity) {
-      case WorkspaceActivity.error:
-        return scheme.error;
-      case WorkspaceActivity.waiting:
-        return Colors.amber.shade700;
-      case WorkspaceActivity.running:
-        return const Color(0xFF1EB8A4);
-      case WorkspaceActivity.unread:
-        return scheme.primary;
-      case WorkspaceActivity.done:
-        return Colors.green.shade600;
-      case WorkspaceActivity.idle:
-        return scheme.outline;
     }
   }
 
@@ -142,28 +123,35 @@ class WorkspaceListScreen extends StatelessWidget {
                 separatorBuilder: (_, _) => const Divider(height: 1),
                 itemBuilder: (context, index) {
                   final ws = state.workspaces[index];
-                  final color = _activityColor(context, ws.activity);
+                  final agent = ws.agentLabel;
+                  final summary = ws.summaryLabel;
+                  final detail = [
+                    if (agent != null) '  $agent',
+                    if (agent != null && summary != null) '  $summary',
+                  ].join('\n');
                   return ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: color.withValues(alpha: 0.15),
-                      child: Icon(Icons.circle, size: 14, color: color),
+                    selected: ws.selected,
+                    selectedTileColor: const Color(0xFF06292E),
+                    title: Text(
+                      '${ws.activity.glyph}  ${ws.displayTitle}',
+                      style: TextStyle(
+                        color: ws.selected
+                            ? const Color(0xFF1FB8A3)
+                            : const Color(0xFFD6E3E8),
+                      ),
                     ),
-                    title: Text(ws.name),
-                    subtitle: Text(
-                      [
-                        ws.activity.label,
-                        if (ws.process != null && ws.process!.isNotEmpty)
-                          ws.process!,
-                        if (ws.message != null && ws.message!.isNotEmpty)
-                          ws.message!,
-                      ].join(' · '),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    subtitle: detail.isEmpty
+                        ? null
+                        : Text(
+                            detail,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Color(0xFF6B808A)),
+                          ),
                     trailing: ws.selected
                         ? const Icon(
                             Icons.check_circle,
-                            color: Color(0xFF1EB8A4),
+                            color: Color(0xFF1FB8A3),
                           )
                         : const Icon(Icons.chevron_right),
                     onTap: () async {
