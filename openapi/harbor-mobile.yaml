@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Terminal Harbor Mobile Bridge
-  version: 1.6.0
+  version: 1.9.0
   description: >
     Local LAN bridge between Terminal Harbor desktop and the mobile app.
     Pair once via QR (harbor://pair), then call authenticated endpoints.
@@ -18,6 +18,38 @@ servers:
       port:
         default: "7780"
 paths:
+  /v1/voice/intent:
+    post:
+      summary: Interpret and execute a reversible Terminal Harbor voice command
+      description: >
+        Uses OpenRouter and current public workspace labels. Version 1 only
+        executes an unambiguous workspace switch; every unsupported, ambiguous,
+        or failed interpretation is a no-op.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text:
+                  type: string
+                  minLength: 1
+                  maxLength: 512
+      responses:
+        "200":
+          description: Interpreted; inspect outcome to determine whether a switch ran
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoiceIntentResult"
+        "400":
+          description: Invalid or oversized transcript
+        "401":
+          description: Unauthorized
   /v1/identity:
     get:
       summary: Stable desktop identity and authentication capabilities
@@ -74,6 +106,45 @@ paths:
                 $ref: "#/components/schemas/PairResponse"
         "401":
           description: Invalid or expired token
+  /v1/pair/local:
+    post:
+      summary: Pair a same-machine client without a QR token
+      description: >
+        Accepted only from loopback (127.0.0.1 / ::1). Mints an HMAC device
+        secret for local apps such as Handy. LAN and remote peers must use
+        `/v1/pair` with an active Pair mobile offer instead. The response
+        includes `local_pair_token` once so the client can derive the same
+        device key; do not log it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [auth_version, client_id, client_nonce]
+              properties:
+                auth_version:
+                  type: string
+                  enum: [hmac-sha256-v1]
+                client_id:
+                  type: string
+                  format: uuid
+                client_nonce:
+                  type: string
+                  description: Base64url-encoded 32-byte nonce used for HKDF.
+                device_name:
+                  type: string
+      responses:
+        "200":
+          description: Paired on loopback
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocalPairResponse"
+        "400":
+          description: Invalid body
+        "403":
+          description: Caller is not loopback
   /v1/workspaces:
     get:
       summary: List Harbor workspaces
@@ -294,6 +365,29 @@ paths:
                 $ref: "#/components/schemas/Screen"
         "404":
           description: Unknown workspace or no panes
+  /v1/workspaces/{id}/g2-view:
+    post:
+      summary: Produce a compact live or summarized view for Even G2
+      description: >
+        Removes blank and separator-only terminal rows immediately. After the
+        screen remains unchanged for two seconds, the configured Terminal
+        Harbor OpenRouter model determines whether the agent is waiting for
+        user input and, if so, summarizes the work since the latest user
+        prompt. Results are cached in memory; model failure returns the live
+        fallback. Terminal contents and model payloads are never persisted.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: Live terminal tail or a waiting-state summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/G2View"
+        "404":
+          description: Unknown workspace or no panes
   /v1/workspaces/{id}/speech/hints:
     get:
       summary: Contextual speech-recognition terms for the active pane
@@ -346,6 +440,54 @@ components:
       schema:
         type: string
   schemas:
+    G2View:
+      type: object
+      required: [view]
+      properties:
+        view:
+          type: string
+          enum: [live, summary]
+        text:
+          type: string
+          description: Filtered live terminal text when view is live.
+        summary:
+          type: string
+          description: Concise Japanese work summary when view is summary.
+        question:
+          type: string
+          description: Verbatim source question lines selected by the model.
+        options:
+          type: array
+          description: Verbatim source option lines selected by the model.
+          items:
+            type: string
+    VoiceIntentResult:
+      type: object
+      required: [outcome, message]
+      properties:
+        outcome:
+          type: string
+          enum: [executed, ambiguous, unsupported, model_unavailable, failed]
+        message:
+          type: string
+        workspace:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/VoiceWorkspace"
+    VoiceWorkspace:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        directory:
+          type: string
+        agent:
+          type: string
+          nullable: true
     Session:
       type: object
       required: [ok, version]
@@ -390,6 +532,31 @@ components:
         client_id:
           type: string
           format: uuid
+        auth_versions:
+          type: array
+          items:
+            type: string
+        endpoints:
+          type: array
+          items:
+            $ref: "#/components/schemas/Endpoint"
+    LocalPairResponse:
+      type: object
+      required: [base_url, server_id, client_id, local_pair_token]
+      properties:
+        base_url:
+          type: string
+        server_id:
+          type: string
+          format: uuid
+        client_id:
+          type: string
+          format: uuid
+        local_pair_token:
+          type: string
+          description: >
+            One-time material used with client_id and client_nonce to derive the
+            device HMAC key. Returned only on loopback pairing; never log it.
         auth_versions:
           type: array
           items:
