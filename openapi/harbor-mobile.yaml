@@ -590,13 +590,18 @@ components:
           format: uri
     Screen:
       type: object
-      required: [text, lines, alt_screen]
+      required: [text, lines, truncated, alt_screen]
       properties:
         text:
           type: string
           description: Plain-text screen content (trailing whitespace trimmed per line)
         lines:
           type: integer
+        truncated:
+          type: boolean
+          description: >
+            True when scrollback rows older than the requested line window
+            exist. Truncation occurs only at row boundaries.
         alt_screen:
           type: boolean
         foreground:
