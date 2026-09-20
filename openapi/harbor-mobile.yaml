@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Terminal Harbor Mobile Bridge
-  version: 1.9.0
+  version: 1.11.0
   description: >
     Local LAN bridge between Terminal Harbor desktop and the mobile app.
     Pair once via QR (harbor://pair), then call authenticated endpoints.
@@ -365,6 +365,39 @@ paths:
                 $ref: "#/components/schemas/Screen"
         "404":
           description: Unknown workspace or no panes
+  /v1/workspaces/{id}/plan:
+    get:
+      summary: Exact plan file written by the agent in the workspace active pane
+      description: >
+        Returns the agent's own plan file, read whole; never derived from the
+        terminal screen, and no keys are sent. A success is always complete:
+        a file over 1 MiB is a 413, never a truncated 200. When no plan can be
+        returned the response is `available: false` with a `reason`; the
+        bridge does not fall back to `/screen`, so a client that wants a
+        screen snapshot must call `/screen` and present it as one. Local
+        paths, session ids, and transcript paths are never included. Older
+        bridges return 404.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+      responses:
+        "200":
+          description: The plan, or an explanation of why there is none
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/PlanAvailable"
+                  - $ref: "#/components/schemas/PlanUnavailable"
+        "413":
+          description: The plan file exceeds the size limit (`reason` is `plan_too_large`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanUnavailable"
+        "404":
+          description: Unknown workspace or no panes
   /v1/workspaces/{id}/g2-view:
     post:
       summary: Produce a compact live or summarized view for Even G2
@@ -632,6 +665,68 @@ components:
         bg:
           type: string
           description: Background #rrggbb when it differs from the default
+    PlanAvailable:
+      type: object
+      required: [workspace_id, agent, capability, available, source, text, updated_at, content_sha256, complete]
+      properties:
+        workspace_id:
+          type: string
+        agent:
+          type: string
+          description: Agent label shown in the sidebar
+        capability:
+          type: string
+          enum: [agent_file]
+        available:
+          type: boolean
+          enum: [true]
+        source:
+          type: string
+          enum: [claude_plan_file]
+        text:
+          type: string
+          description: The plan file's full contents, unmodified UTF-8
+        updated_at:
+          type: string
+          format: date-time
+          description: File modification time
+        content_sha256:
+          type: string
+          description: Lowercase hex SHA-256 of the UTF-8 bytes of `text`
+        complete:
+          type: boolean
+          enum: [true]
+    PlanUnavailable:
+      type: object
+      required: [workspace_id, capability, available, reason]
+      properties:
+        workspace_id:
+          type: string
+        agent:
+          type: string
+          nullable: true
+          description: Agent label, or null when no agent is identified
+        capability:
+          type: string
+          description: >
+            agent_file: the agent keeps readable plan files but this session has
+            none to show. none: the agent has no dedicated plan file (Codex).
+            unknown: unsupported agent, or none identified.
+          enum: [agent_file, none, unknown]
+        available:
+          type: boolean
+          enum: [false]
+        reason:
+          type: string
+          enum:
+            - no_agent
+            - unsupported_agent
+            - session_unidentified
+            - plan_not_created
+            - plan_file_missing
+            - agent_has_no_plan_file
+            - stale_session
+            - plan_too_large
     Workspace:
       type: object
       required: [id, name, activity, selected]
