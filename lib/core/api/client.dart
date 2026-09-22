@@ -13,6 +13,8 @@ import '../pairing/pair_uri.dart';
 import '../storage/credentials.dart';
 
 enum HarborTerminalKey {
+  left('left'),
+  right('right'),
   up('up'),
   down('down'),
   escape('escape'),

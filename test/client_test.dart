@@ -101,6 +101,8 @@ void main() {
       ),
     );
 
+    await client.sendKey('workspace-1', HarborTerminalKey.left);
+    await client.sendKey('workspace-1', HarborTerminalKey.right);
     await client.sendKey('workspace-1', HarborTerminalKey.up);
     await client.sendKey('workspace-1', HarborTerminalKey.down);
     await client.sendKey('workspace-1', HarborTerminalKey.escape);
@@ -110,6 +112,8 @@ void main() {
     await client.sendKey('workspace-1', HarborTerminalKey.shiftTab);
 
     expect(keys, [
+      'left',
+      'right',
       'up',
       'down',
       'escape',

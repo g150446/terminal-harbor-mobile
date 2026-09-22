@@ -717,6 +717,17 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
                                   IconButton.filledTonal(
+                                    key: const ValueKey('left-key'),
+                                    onPressed: state.busy
+                                        ? null
+                                        : () => _sendKey(
+                                            state,
+                                            workspace,
+                                            HarborTerminalKey.left,
+                                          ),
+                                    icon: const Icon(Icons.keyboard_arrow_left),
+                                  ),
+                                  IconButton.filledTonal(
                                     key: const ValueKey('up-key'),
                                     onPressed: state.busy
                                         ? null
@@ -737,6 +748,19 @@ class _WorkspaceDetailScreenState extends State<WorkspaceDetailScreen> {
                                             HarborTerminalKey.down,
                                           ),
                                     icon: const Icon(Icons.keyboard_arrow_down),
+                                  ),
+                                  IconButton.filledTonal(
+                                    key: const ValueKey('right-key'),
+                                    onPressed: state.busy
+                                        ? null
+                                        : () => _sendKey(
+                                            state,
+                                            workspace,
+                                            HarborTerminalKey.right,
+                                          ),
+                                    icon: const Icon(
+                                      Icons.keyboard_arrow_right,
+                                    ),
                                   ),
                                   IconButton.filledTonal(
                                     key: const ValueKey('escape-key'),

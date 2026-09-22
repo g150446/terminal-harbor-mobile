@@ -331,10 +331,10 @@ paths:
                 key:
                   type: string
                   description: >
-                    Navigation keys (up, down) move through the active pane;
+                    Navigation keys (left, right, up, down) move through the active pane;
                     control keys deliver Escape, Ctrl-C, Space, Tab, and
                     Shift+Tab to the running program.
-                  enum: [up, down, escape, ctrl-c, space, tab, shift-tab]
+                  enum: [left, right, up, down, escape, ctrl-c, space, tab, shift-tab]
       responses:
         "200":
           description: Key sent
@@ -363,6 +363,51 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Screen"
+        "404":
+          description: Unknown workspace or no panes
+  /v1/workspaces/{id}/transcript:
+    get:
+      summary: One page of the agent conversation in the workspace active pane
+      description: >
+        Returns what the person asked and what the agent answered, read from the
+        agent's own session log and never from the terminal. An agent's UI
+        repaints in place, so `/screen` holds about one screenful of it however
+        many rows are requested; this endpoint is how a caller reaches the
+        instruction that produced an earlier reply. Tool calls, tool output,
+        reasoning and injected context are left out. Messages are oldest-first
+        within a page; pass the returned `next_before` as `before` to read the
+        page before it. When no session can be tied to the pane the response is
+        `available: false` with a `reason`; the bridge does not fall back to
+        `/screen`. Local paths, session ids and transcript paths are never
+        included. Older bridges return 404.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceId"
+        - name: limit
+          in: query
+          description: Maximum messages in this page.
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 200
+        - name: before
+          in: query
+          description: >
+            Opaque cursor from a previous response (`next_before`, or any
+            message's `cursor`). Returns the messages immediately older than it.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: A page of the conversation, or an explanation of why there is none
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/TranscriptPage"
+                  - $ref: "#/components/schemas/TranscriptUnavailable"
         "404":
           description: Unknown workspace or no panes
   /v1/workspaces/{id}/plan:
@@ -727,6 +772,89 @@ components:
             - agent_has_no_plan_file
             - stale_session
             - plan_too_large
+    TranscriptMessage:
+      type: object
+      required: [role, text, cursor, truncated]
+      properties:
+        role:
+          type: string
+          enum: [user, assistant]
+        text:
+          type: string
+          description: The message as the agent recorded it, injected context removed
+        at:
+          type: string
+          nullable: true
+          description: The agent's own timestamp, when it records one
+        cursor:
+          type: string
+          description: >
+            Opaque paging position for this message. Pass it as `before` to read
+            the messages older than it. Carries no path or session id.
+        truncated:
+          type: boolean
+          description: >
+            True when the message was longer than the per-message limit. The cut
+            is marked in `text`; it is never silent.
+    TranscriptPage:
+      type: object
+      required: [workspace_id, capability, available, source, messages, has_more]
+      properties:
+        workspace_id:
+          type: string
+        agent:
+          type: string
+          nullable: true
+        capability:
+          type: string
+          enum: [agent_transcript]
+        available:
+          type: boolean
+          enum: [true]
+        source:
+          type: string
+          enum: [claude_transcript, codex_rollout]
+        messages:
+          type: array
+          description: Oldest first within the page.
+          items:
+            $ref: "#/components/schemas/TranscriptMessage"
+        has_more:
+          type: boolean
+          description: True when older messages exist before this page.
+        next_before:
+          type: string
+          nullable: true
+          description: Cursor for the next older page; null when there is none.
+    TranscriptUnavailable:
+      type: object
+      required: [workspace_id, capability, available, reason]
+      properties:
+        workspace_id:
+          type: string
+        agent:
+          type: string
+          nullable: true
+        capability:
+          type: string
+          description: >
+            agent_transcript: the agent keeps a readable log but this pane's
+            session could not be identified. unknown: unsupported agent, or
+            none identified.
+          enum: [agent_transcript, unknown]
+        available:
+          type: boolean
+          enum: [false]
+        reason:
+          type: string
+          enum:
+            - no_agent
+            - unsupported_agent
+            - session_unidentified
+            - stale_session
+            - transcript_missing
+            - ambiguous_session
+            - stale_cursor
     Workspace:
       type: object
       required: [id, name, activity, selected]

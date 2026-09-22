@@ -249,6 +249,10 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('send-with-enter')));
     await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(find.byKey(const ValueKey('left-key')));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.byKey(const ValueKey('right-key')));
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.byKey(const ValueKey('up-key')));
     await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.byKey(const ValueKey('down-key')));
@@ -266,6 +270,8 @@ void main() {
 
     expect(client.sentInstructions, ['']);
     expect(client.sentKeys, [
+      HarborTerminalKey.left,
+      HarborTerminalKey.right,
       HarborTerminalKey.up,
       HarborTerminalKey.down,
       HarborTerminalKey.escape,
