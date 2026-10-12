@@ -145,6 +145,54 @@ paths:
           description: Invalid body
         "403":
           description: Caller is not loopback
+  /v1/pair/tailnet:
+    post:
+      summary: Pair a Harbor desktop peer over Tailscale without a QR token
+      description: >
+        Terminal Harbor desktop to desktop only; the mobile app never calls
+        this. Accepted only while the desktop `allow_tailnet_pairing` setting is
+        on (off by default) and only from a Tailscale source address
+        (`100.64.0.0/10` or the `fc00::/7` range Tailscale assigns), and only
+        when the node owning that address reports the same tailnet user ID as
+        this host. The request carries no shared secret and is therefore
+        unsigned; the host mints the token, as `/v1/pair/local` does, and signs
+        the response with the derived device key. Pairing the same Tailscale
+        node again replaces its stored device record instead of adding another.
+        LAN and remote non-desktop peers must use `/v1/pair` with an active
+        Pair mobile offer instead.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [auth_version, client_id, client_nonce]
+              properties:
+                auth_version:
+                  type: string
+                  enum: [hmac-sha256-v1]
+                client_id:
+                  type: string
+                  format: uuid
+                client_nonce:
+                  type: string
+                  description: Base64url-encoded 32-byte nonce used for HKDF.
+                device_name:
+                  type: string
+      responses:
+        "200":
+          description: Paired over Tailscale
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TailnetPairResponse"
+        "400":
+          description: Invalid body
+        "403":
+          description: >
+            The setting is off, the source is not a Tailscale address, the node
+            belongs to a different tailnet user, or the address is this host
+            itself. No device record is stored.
   /v1/workspaces:
     get:
       summary: List Harbor workspaces
@@ -635,6 +683,32 @@ components:
           description: >
             One-time material used with client_id and client_nonce to derive the
             device HMAC key. Returned only on loopback pairing; never log it.
+        auth_versions:
+          type: array
+          items:
+            type: string
+        endpoints:
+          type: array
+          items:
+            $ref: "#/components/schemas/Endpoint"
+    TailnetPairResponse:
+      type: object
+      required: [base_url, server_id, client_id, tailnet_pair_token]
+      properties:
+        base_url:
+          type: string
+        server_id:
+          type: string
+          format: uuid
+        client_id:
+          type: string
+          format: uuid
+        tailnet_pair_token:
+          type: string
+          description: >
+            One-time material used with client_id and client_nonce to derive the
+            device HMAC key. Returned only by the Tailscale desktop pairing
+            endpoint; never log it.
         auth_versions:
           type: array
           items:
