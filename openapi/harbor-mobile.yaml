@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Terminal Harbor Mobile Bridge
-  version: 1.11.0
+  version: 1.13.0
   description: >
     Local LAN bridge between Terminal Harbor desktop and the mobile app.
     Pair once via QR (harbor://pair), then call authenticated endpoints.
@@ -224,7 +224,7 @@ paths:
               properties:
                 root:
                   type: string
-                  description: Absolute directory path on the Mac. Defaults to the active workspace directory or home.
+                  description: Absolute directory path on the Mac or '~' for the Mac user's home (since 1.13.0). Blank or omitted uses the active workspace directory or home.
       responses:
         "201":
           description: Created and activation requested
