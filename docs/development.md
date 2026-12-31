@@ -270,8 +270,8 @@ losing either token, and remove only one record.
   the scalar keys, `harbor_paired_devices_v1`, and
   `harbor_paired_devices_v2`; do not print secret values.
 - **Removed phones remain counted on desktop:** mobile removal is local-only.
-  There is no bridge revoke API yet; clear desktop bridge state only as an
-  explicit administrative action.
+  Remove them on the desktop with **Pairing ▸ Paired Devices…**; the bridge has
+  no revoke API.
 - **A full mobile reset is required:** clearing app storage from Android
   settings (or `adb shell pm clear ai.terminalharbor.terminal_harbor_mobile`)
   permanently removes every locally stored pairing and requires re-pairing.

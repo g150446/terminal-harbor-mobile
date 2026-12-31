@@ -45,8 +45,8 @@ harbor://pair?v=1&host=<lan-ip>&port=7780&tls=0&token=<one-time>
   host name or address.
 - **Switch device** returns from Workspaces to the list without deleting the
   token. **Remove** in a device's menu deletes only that pairing from the phone.
-- There is currently no server-side revoke endpoint. Removing a pairing does
-  not delete the corresponding record from the desktop bridge.
+- Removing a pairing does not delete the corresponding record from the desktop
+  bridge. Remove it there with **Pairing ▸ Paired Devices…**.
 
 ## Develop
 

@@ -48,9 +48,9 @@ requires desktop API version 1.3.0 or newer. See
 - LAN HTTP signs requests and responses but does not encrypt their contents.
   Prefer Tailscale HTTPS, use LAN only on a trusted network, and never expose
   port `7780` to the internet.
-- Removing a device in the app deletes only the phone's local record. There is
-  currently no server-side revoke endpoint, so a suspected token compromise
-  requires an explicit desktop-side administrative cleanup and re-pairing.
+- Removing a device in the app deletes only the phone's local record. The
+  bridge has no revoke endpoint, so after a suspected token compromise remove
+  the phone on the desktop with **Pairing ▸ Paired Devices…**, then pair again.
 - Clearing app data permanently deletes every local pairing. There is no
   supported backup/export path for tokens; recovery is to pair again.
 
