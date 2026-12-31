@@ -333,7 +333,7 @@ sharing reports outside the trusted maintenance team.
 | Full-screen red error after closing the create dialog | Confirm the mobile build includes the controller-free dialog and run the widget regression test. Restarting the app is safe; paired credentials remain stored. |
 | New-tab action returns `404` | Restart a desktop GUI that exposes API version 1.1.0 or newer before updating the mobile app. |
 | Up/Down action returns `404` | The running desktop predates the key endpoint. Deploy and session-preserving restart API version 1.2.0 or newer, then retry without re-pairing. |
-| Key action returns `400` | Only `up`, `down`, `escape`, `ctrl-c`, `space`, `tab`, and `shift-tab` are accepted. A `400` for a new key name means the desktop predates that revision; check the mobile/API pair and the request body before changing credentials. |
+| Key action returns `400` | Only `left`, `right`, `up`, `down`, `escape`, `ctrl-c`, `space`, `tab`, `shift-tab`, and `backspace` (API 1.14.0) are accepted. A `400` for a new key name means the desktop predates that revision; check the mobile/API pair and the request body before changing credentials. |
 | Closing a tab returns `409` | Expected for the final tab. Cancel and use **Close workspace** only if terminating the whole workspace is intended. |
 | Workspace closes but refresh disconnects | Closing the final desktop workspace may remove the final GUI window. The confirmed local removal remains visible; relaunch Terminal Harbor if the bridge exited. |
 | Volume keys change media volume instead of app text | Confirm Terminal Harbor is foregrounded and the installed Android build contains the `ai.terminalharbor/text_scale` channel. Restart the app before reinstalling; pairing does not need to be removed. |

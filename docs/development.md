@@ -103,6 +103,8 @@ the same press does not alter media volume. Other hardware keys pass through.
   events (Escape as the raw byte, Ctrl-C as `c` with the CTRL modifier), `space`
   to a space character, `tab` to Tab with no modifiers, and `shift-tab` to Tab
   with SHIFT, so the active keyboard protocol encodes them correctly.
+  `HarborTerminalKey` also lists `backspace` (API 1.14.0) to match the shared
+  contract; no mobile control sends it.
 - The outlined send icon uses the existing instruction endpoint with
   `submit: false`; it is disabled for empty input. The return icon uses
   `submit: true` and remains enabled for empty input. These controls intentionally

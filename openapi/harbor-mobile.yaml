@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Terminal Harbor Mobile Bridge
-  version: 1.13.0
+  version: 1.14.0
   description: >
     Local LAN bridge between Terminal Harbor desktop and the mobile app.
     Pair once via QR (harbor://pair), then call authenticated endpoints.
@@ -380,9 +380,10 @@ paths:
                   type: string
                   description: >
                     Navigation keys (left, right, up, down) move through the active pane;
-                    control keys deliver Escape, Ctrl-C, Space, Tab, and
-                    Shift+Tab to the running program.
-                  enum: [left, right, up, down, escape, ctrl-c, space, tab, shift-tab]
+                    control keys deliver Escape, Ctrl-C, Space, Tab,
+                    Shift+Tab, and Backspace to the running program.
+                    `backspace` requires API 1.14.0.
+                  enum: [left, right, up, down, escape, ctrl-c, space, tab, shift-tab, backspace]
       responses:
         "200":
           description: Key sent
@@ -771,6 +772,30 @@ components:
             desktops omit this field.
           items:
             $ref: "#/components/schemas/ScreenRun"
+        cursor:
+          $ref: "#/components/schemas/ScreenCursor"
+    ScreenCursor:
+      type: object
+      required: [row, col, visible]
+      description: >
+        Terminal cursor relative to `text`. Omitted when the cursor is outside
+        the returned rows, and by desktops older than API 1.14.0.
+      properties:
+        row:
+          type: integer
+          minimum: 0
+          description: >
+            Zero-based row counted from the first line of `text`. It may lie
+            past the last line, because trailing blank rows are not in `text`.
+        col:
+          type: integer
+          minimum: 0
+          description: >
+            Zero-based terminal cell column, so a double-width character counts
+            as two. It may lie past the end of the trimmed line.
+        visible:
+          type: boolean
+          description: False while the running program hides the cursor
     ScreenRun:
       type: object
       required: [n]

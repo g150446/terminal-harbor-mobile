@@ -21,7 +21,8 @@ enum HarborTerminalKey {
   ctrlC('ctrl-c'),
   space('space'),
   tab('tab'),
-  shiftTab('shift-tab');
+  shiftTab('shift-tab'),
+  backspace('backspace');
 
   const HarborTerminalKey(this.wireName);
 
